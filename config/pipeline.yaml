@@ -1,0 +1,164 @@
+# Single source of truth for the Phase 1 pipeline.
+# All times are UTC. All paths are relative to the repository root.
+# "Checked" notes refer to the live servers on 2027-01-01.
+
+project:
+  name: wxbunka-java-weather
+
+# ---------------------------------------------------------------- Spatial grid
+aoi:
+  name: java
+  lon_min: 104.5
+  lon_max: 115.5
+  lat_min: -9.5
+  lat_max: -5.0
+
+grid:
+  crs: "EPSG:4326"
+  resolution_deg: 0.02      # ~2 km
+  # AOI bounds are pixel EDGES, so the grid is 550 columns x 225 rows.
+  width: 550
+  height: 225
+
+# ------------------------------------------------------------------- Himawari
+himawari:
+  product: AHI-L1b-FLDK
+  resolution_code: R20      # 2 km IR bands
+  reader: ahi_hsd
+  calibration: brightness_temperature
+  bands: [B08, B13, B15]    # 6.2, 10.4, 12.4 um
+
+  # The Java AOI falls entirely inside S0610 (scan lines ~3016-3272; S0610 is
+  # lines 2751-3300). S0710 starts near 10 S, so it adds ~7 MB per scene and no
+  # AOI pixels. Use ["S0610"] alone unless the AOI is extended south.
+  segments: [S0610, S0710]
+
+  # Until 2019-12-09 the archive has ONE full-disk file per band (S0101), not
+  # ten segments. The pipeline uses `segments` when present, else this.
+  full_disk_segment: S0101
+
+  key_template: "{bucket}/{product}/{time:%Y/%m/%d/%H%M}/HS_{platform}_{time:%Y%m%d_%H%M}_{band}_FLDK_{resolution_code}_{segment}.DAT.bz2"
+
+  # First match wins. start is inclusive, end is exclusive, null is open-ended.
+  routing:
+    # Himawari-9 outage: Himawari-8 was back in service.
+    - {bucket: noaa-himawari8, platform: H08, start: "2025-10-11T23:20:00", end: "2025-11-26T04:50:00"}
+    - {bucket: noaa-himawari8, platform: H08, start: "2015-07-07T02:00:00", end: "2022-12-13T05:00:00"}
+    - {bucket: noaa-himawari9, platform: H09, start: "2022-12-13T05:00:00", end: null}
+
+  # Nearest-neighbour resampling keeps the measured temperatures unaltered.
+  radius_of_influence_m: 5000
+
+  sampling:
+    macro:
+      hours: [0, 6, 12, 18]
+    event:
+      step_minutes: 10      # a full day has 142 scenes, not 144
+
+  derived:
+    SWD: {minuend: B13, subtrahend: B15, units: K}
+
+  convective_thresholds_k:
+    deep: 220.0
+    very_deep: 208.0
+
+# ------------------------------------------------------------- Quality control
+qa:
+  reference_band: B13
+  min_valid_k: 180.0
+  max_valid_k: 325.0
+  max_nan_fraction: 0.05
+
+# -------------------------------------------------------------- Output formats
+output:
+  netcdf: {zlib: true, complevel: 4, dtype: float32}
+  cog: {enabled: false, band: B13, compress: DEFLATE}
+
+retry:
+  max_attempts: 5
+  initial_wait_s: 2
+  max_wait_s: 60
+
+# --------------------------------------------------------------------- Climate
+climate:
+  oni_url: "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
+  # Relative ONI: removes the tropics-wide warming trend. Used as a cross-check.
+  roni_url: "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt"
+  # NOAA CPC DMI (ERSSTv6). Checked: runs to Oct 2026. Used for classification.
+  dmi_cpc_url: "https://www.cpc.ncep.noaa.gov/products/international/ocean_monitoring/IODMI/mnth.ersstv5.clim19912020.dmi_current.txt"
+  # NOAA PSL DMI (HadISST), cross-check only: it stops at Jul 2026, before the
+  # Sep-Nov peak of the IOD. The copy under /gcos_wgsp/ is older still (May).
+  dmi_hadisst_url: "https://psl.noaa.gov/data/timeseries/month/data/dmi.had.long.data"
+
+  # A wet season is named by its first year: 2026 means Oct 2026 - Mar 2027.
+  first_season: 2015
+  last_season: 2026
+
+  # Applied to the ONI rounded to one decimal, as in NOAA's published table.
+  enso_thresholds:
+    el_nino_strong: 1.5
+    el_nino_moderate: 1.0
+    el_nino_weak: 0.5
+    la_nina: -0.5           # at or below
+  # NOAA calls it an event only after this many consecutive 3-month seasons.
+  enso_min_consecutive: 5
+  # Applied to the Sep-Nov mean DMI, the season in which the IOD peaks.
+  iod_thresholds:
+    positive: 0.4
+    negative: -0.4
+
+  comparison_seasons:
+    study: 2026
+    strong_el_nino: [2015, 2023]
+    # The neutral baseline is chosen by Module 1 from the classified seasons.
+
+# -------------------------------------------------------------------- Rainfall
+rainfall:
+  chirps:
+    # v3 for every season: v2.0 ends after December 2026. "sat" splits 5-day
+    # totals into days using IMERG (1998 onward); it is the only v3 variant with
+    # a preliminary product, which Jan-Mar 2027 needs. Daily values are 5-day
+    # totals redistributed, so treat daily extremes with care.
+    version: "3.0"
+    variant: sat
+    # One file per year (~3 GB), read in place: the Java AOI sits in a single
+    # chunk of about 30 days, so a month costs roughly 5-10 MB.
+    final_url: "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/final/sat/netcdf/byYear/chirps-v3.0.sat.{year}.days_p05.nc"
+    prelim_url: "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/prelim/sat/netcdf/byYear/chirps-v3.0_prelim.sat.{year}.days_p05.nc"
+    resolution_deg: 0.05
+    max_valid_mm_per_day: 1000
+    min_seconds_between_requests: 2    # the server answers bursts with HTTP 429
+  gsmap:
+    # JAXA's GSMaP FTP (hokusai.eorc.jaxa.jp) is suspended (checked 2027-01-01).
+    # G-Portal (SFTP) is the remaining JAXA route. Its GSMaP folder is not
+    # confirmed: fill in remote_dir after the first login.
+    host: ftp.gportal.jaxa.jp
+    port: 2051
+    remote_dir: null
+    filename_pattern: "GPMMRG_MAP_{time:%y%m%d%H%M}_H_L3S_MCH_*.h5"
+    dataset: Grid/hourlyPrecipRateGC   # gauge-adjusted, mm/h
+    resolution_deg: 0.1
+
+# ------------------------------------------------- Administrative boundaries
+boundaries:
+  # BPS boundaries published by OCHA (CC BY-IGO). Only the regency file inside
+  # the archive is transferred (~38 MB of 376 MB).
+  page: "https://data.humdata.org/dataset/cod-ab-idn"
+  archive_url: "https://data.humdata.org/dataset/84a1d98a-790b-4d66-9d14-bbfa48500802/resource/54b70ea8-1606-45b3-8f71-fbfb22734559/download/idn_admin_boundaries.geojson.zip"
+  member: idn_admin2.geojson
+  # BPS province codes: Jakarta, West Java, Central Java, Yogyakarta, East Java, Banten
+  java_provinces: [31, 32, 33, 34, 35, 36]
+  expected_regencies: 119
+  web_simplify_deg: 0.002   # ~200 m, for the WebGIS copies only
+  oversample: 10            # sub-cells per cell side when measuring area shares
+
+# ----------------------------------------------------------------------- Paths
+paths:
+  temp: data/temp
+  climate: data/processed/climate
+  himawari_nc: data/processed/himawari_nc
+  himawari_cog: data/processed/himawari_cog
+  rainfall: data/processed/rainfall
+  qc: data/processed/qc
+  geo: data/geo
+  catalog: data/metadata/himawari_catalog.parquet

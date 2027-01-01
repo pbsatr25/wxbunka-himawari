@@ -1,0 +1,28 @@
+# Data: keep the folder skeleton, never the contents.
+# To commit a small sample on purpose: git add -f <file>
+data/**
+!data/**/
+!data/**/.gitkeep
+
+# Raw satellite files, wherever they end up
+*.DAT
+*.DAT.bz2
+
+# Secrets (JAXA credentials)
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Logs, editors, OS
+*.log
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

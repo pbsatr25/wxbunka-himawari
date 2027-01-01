@@ -1,0 +1,57 @@
+# Windows-friendly geospatial environment (conda-forge only).
+#   conda env create -f environment.yml
+#   conda activate wxbunka
+#
+# Versions are pinned to major.minor so patch fixes still arrive. Never mix in
+# the "defaults" channel or pip wheels of GDAL/rasterio/pyproj: two copies of
+# the GDAL/PROJ DLLs in one environment is the usual cause of Windows crashes.
+name: wxbunka
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.13           # rioxarray 0.25.3 requires >=3.13
+
+  # Arrays and tables
+  - numpy=2.5
+  - pandas=3.1
+  - xarray=2026.12
+  - dask=2026.11
+  - scipy=1.18
+
+  # Satellite
+  - satpy=0.60
+  - pyresample=1.35
+
+  # File formats
+  - netcdf4=1.7
+  - h5netcdf=1.9          # remote, partial reads of CHIRPS NetCDF
+  - pyarrow=26.0          # Parquet scene catalog
+
+  # GIS
+  - rasterio=1.5          # includes GDAL's COG driver
+  - rioxarray=0.25
+  - geopandas=1.2
+  - pyproj=3.8
+  - regionmask=0.13       # land-sea and province masks
+
+  # Plots
+  - matplotlib=3.11
+  - cartopy=0.26
+
+  # Network, CLI, config
+  - s3fs=2026.9
+  - requests=2.34
+  - tenacity=9.2
+  - typer=0.35
+  - pyyaml=6.0
+  - python-dotenv=1.2
+
+  # Development
+  - pytest=9.2
+  - jupyterlab=4.7
+
+# Ignore packages installed earlier with "pip install --user". They would
+# otherwise shadow the versions pinned above.
+variables:
+  PYTHONNOUSERSITE: "1"
