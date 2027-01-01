@@ -206,11 +206,12 @@ class GSMaPAdapter:
     config: dict[str, Any]
     username: str = ""
     password: str = field(default="", repr=False)
+    host: str = ""
 
     @classmethod
     def from_env(cls, config: dict[str, Any], env_file: Path = REPO_ROOT / ".env") -> GSMaPAdapter:
         load_dotenv(env_file)
-        return cls(config, os.getenv("GPORTAL_USERNAME", ""), os.getenv("GPORTAL_PASSWORD", ""))
+        return cls(config, os.getenv("GSMAP_USER", ""), os.getenv("GSMAP_PASS", ""), os.getenv("GSMAP_HOST", ""))
 
     def filename_pattern(self, when: datetime) -> str:
         """Glob pattern of the file for the hour starting at `when` (UTC)."""
@@ -220,13 +221,13 @@ class GSMaPAdapter:
         """Download one hour. Not available yet; always raises GSMaPNotReady."""
         settings = self.config["rainfall"]["gsmap"]
         missing = [name for name, value in (
-            ("GPORTAL_USERNAME in .env", self.username),
-            ("GPORTAL_PASSWORD in .env", self.password),
+            ("GSMAP_USER in .env", self.username),
+            ("GSMAP_PASS in .env", self.password),
             ("rainfall.gsmap.remote_dir in config/pipeline.yaml", settings["remote_dir"]),
         ) if not value]
         reason = f"missing {', '.join(missing)}" if missing else "the SFTP transfer is not implemented yet"
         raise GSMaPNotReady(
-            f"Cannot download {self.filename_pattern(when)} from {settings['host']}:{settings['port']}: {reason}. "
+            f"Cannot download {self.filename_pattern(when)} from {self.host or settings['host']}:{settings['port']}: {reason}. "
             "Download the file from the G-Portal website and use read_hour()."
         )
 

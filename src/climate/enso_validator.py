@@ -5,13 +5,15 @@
 Writes to data/processed/climate/:
     climate_indices.csv   monthly ONI, RONI and DMI since 1950
     wet_seasons.csv       one classified row per wet season
-    climate_indices.png   300-DPI figure
+    enso_summary.md       observed state of every season and the chosen comparison
+    enso_iod_timeline.png 300-DPI figure
 
 Method
     ENSO  Largest-magnitude ONI over OND, NDJ, DJF and JFM, rounded to one
           decimal. It counts as an event only if the threshold is met in at least
           five consecutive 3-month seasons (NOAA's rule).
     IOD   Mean DMI over September-November, the season in which the IOD peaks.
+    Neutral baseline  The complete ONI-neutral season with the smallest |ONI| + |DMI|.
 """
 
 from __future__ import annotations
@@ -115,7 +117,7 @@ def parse_dmi_hadisst(text: str, name: str = "dmi_hadisst") -> pd.Series:
 
 def merge_indices(series: list[pd.Series]) -> pd.DataFrame:
     """Join the indices on a gap-free monthly axis starting in 1950."""
-    table = pd.concat(series, axis=1).sort_index()
+    table = pd.concat(series, axis=1, sort=True)
     months = pd.date_range(FIRST_MONTH, table.index.max(), freq="MS", name="month")
     return table.reindex(months)
 
@@ -223,12 +225,11 @@ def classify_seasons(table: pd.DataFrame, climate: dict[str, Any]) -> pd.DataFra
 
 
 def choose_neutral(seasons: pd.DataFrame) -> int | None:
-    """Cleanest neutral season: ONI-neutral, then IOD-neutral, then smallest |RONI|."""
+    """Cleanest neutral season: ONI-neutral, complete, smallest |ONI| + |DMI|."""
     neutral = seasons[(seasons["enso"] == "Neutral") & ~seasons["provisional"]]
     if neutral.empty:
         return None
-    ranking = pd.DataFrame({"iod_active": neutral["iod"] != "Neutral", "roni": neutral["roni_peak"].abs()})
-    return int(ranking.sort_values(["iod_active", "roni"]).index[0])
+    return int((neutral["oni_peak"].abs() + neutral["dmi_son"].abs()).idxmin())
 
 
 def assign_roles(seasons: pd.DataFrame, comparison: dict[str, Any]) -> pd.DataFrame:
@@ -259,54 +260,105 @@ def describe_study(seasons: pd.DataFrame, study: int) -> str:
     )
 
 
-def plot_indices(table: pd.DataFrame, seasons: pd.DataFrame, climate: dict[str, Any], path: Path) -> None:
-    """Two stacked panels, ONI and DMI, with the comparison seasons shaded."""
-    ink, muted, grid = "#191919", "#666666", "#e6e6e6"
-    start = pd.Timestamp(climate["first_season"], 1, 1)
-    end = pd.Timestamp(climate["last_season"] + 1, 4, 1)
-    enso, iod = climate["enso_thresholds"], climate["iod_thresholds"]
-    panels = [
-        ("oni", "Oceanic Niño Index (3-month mean)", "#257de0",
-         [(enso["el_nino_strong"], "Strong El Niño"), (enso["el_nino_weak"], "El Niño"), (enso["la_nina"], "La Niña")]),
-        ("dmi_cpc", "Dipole Mode Index (monthly)", "#f47230",
-         [(iod["positive"], "Positive IOD"), (iod["negative"], "Negative IOD")]),
+def write_summary(table: pd.DataFrame, seasons: pd.DataFrame, climate: dict[str, Any], path: Path) -> None:
+    """Plain-language verdict with the evidence behind it."""
+    study = seasons.loc[climate["comparison_seasons"]["study"]]
+    latest = {name: table[name].dropna().index[-1] for name in ("oni", "dmi_cpc", "dmi_hadisst")}
+    oni_season = f"{SEASONS[latest['oni'].month - 1]} {latest['oni'].year}"
+    lines = [
+        "# ENSO and IOD summary", "",
+        f"Created by `enso_validator.py` on {pd.Timestamp.now(tz='UTC'):%Y-%m-%d %H:%M} UTC.", "",
+        f"## Observed state of {study['season']}", "", describe_study(seasons, study.name), "",
+        f"- Latest ONI: {table['oni'].dropna().iloc[-1]:+.2f} °C ({oni_season}).",
+        f"- Latest DMI: {table['dmi_cpc'].dropna().iloc[-1]:+.2f} °C ({latest['dmi_cpc']:%B %Y}).",
     ]
+    if study["provisional"]:
+        lines.append("- This season is not complete. Run the validator again each month until the JFM value is published.")
+    lines += ["", "## Comparison seasons", "", "| Role | Season | ENSO (ONI) | ONI | IOD | DMI |", "| :--- | :--- | :--- | ---: | :--- | ---: |"]
+    chosen = seasons[seasons["role"] != ""]
+    for role in ("Study", "El Nino reference", "Neutral baseline"):
+        for _, row in chosen[chosen["role"] == role].iterrows():
+            lines.append(f"| {role} | {row['season']} | {row['enso']} | {row['oni_peak']:+.2f} | {row['iod']} | {row['dmi_son']:+.2f} |")
+    neutral = chosen[chosen["role"] == "Neutral baseline"]
+    if neutral.empty:
+        lines += ["", "**No complete ONI-neutral season was found.**"]
+    elif neutral["enso_by_roni"].iloc[0] != "Neutral":
+        row = neutral.iloc[0]
+        lines += ["", f"**Caution:** {row['season']} is neutral by ONI but {row['enso_by_roni']} by NOAA's relative ONI "
+                      f"(RONI {row['roni_peak']:+.2f}). Report it as the least active season available, not as a pure normal year."]
+    lines += ["", "## Every wet season", "",
+              "| Season | ONI | ENSO (ONI) | RONI | ENSO (RONI) | DMI | IOD | \\|ONI\\| + \\|DMI\\| | Notes |",
+              "| :--- | ---: | :--- | ---: | :--- | ---: | :--- | ---: | :--- |"]
+    for _, row in seasons.iterrows():
+        score = abs(row["oni_peak"]) + abs(row["dmi_son"])
+        lines.append(f"| {row['season']} | {row['oni_peak']:+.2f} | {row['enso']} | {row['roni_peak']:+.2f} | {row['enso_by_roni']} "
+                     f"| {row['dmi_son']:+.2f} | {row['iod']} | {score:.2f} | {row['notes']} |")
+    lines += [
+        "", "## Method", "",
+        f"- **ENSO:** largest-magnitude ONI over OND, NDJ, DJF and JFM, rounded to one decimal. An event needs at least "
+        f"{climate['enso_min_consecutive']} consecutive 3-month seasons at or beyond ±0.5 °C.",
+        "- **IOD:** mean DMI over September–November; ±0.4 °C marks an event.",
+        "- **Neutral baseline:** the complete ONI-neutral season with the smallest |ONI| + |DMI|.",
+        f"- **DMI source:** NOAA CPC (ERSSTv6). The PSL HadISST series ends in {latest['dmi_hadisst']:%B %Y}, "
+        f"{'before the September–November peak, so it serves only as a cross-check' if latest['dmi_hadisst'] < pd.Timestamp(study.name, 11, 1) else 'and serves as a cross-check'} "
+        f"(r = {table.loc[str(climate['first_season']):, ['dmi_cpc', 'dmi_hadisst']].corr().iloc[0, 1]:.2f}).",
+        "", "## Sources", "", f"- ONI: {climate['oni_url']}", f"- RONI: {climate['roni_url']}",
+        f"- DMI (CPC): {climate['dmi_cpc_url']}", f"- DMI (HadISST): {climate['dmi_hadisst_url']}", "",
+    ]
+    path.write_text("\n".join(lines), encoding="utf-8")
 
+
+def plot_indices(table: pd.DataFrame, seasons: pd.DataFrame, climate: dict[str, Any], path: Path) -> None:
+    """ONI and DMI panels with shaded thresholds; bars mark the chosen seasons."""
+    ink, muted = "#191919", "#666666"
+    start, end = pd.Timestamp(climate["first_season"], 1, 1), pd.Timestamp(climate["last_season"] + 1, 4, 1)
+    enso, iod = climate["enso_thresholds"], climate["iod_thresholds"]
+    weak, strong = enso["el_nino_weak"], enso["el_nino_strong"]
+    warm, hot, cool, cold = "#fbe0d6", "#f3b49f", "#dbe8f8", "#aecbee"
+    panels = [
+        ("oni", "Oceanic Niño Index (3-month mean)", (-2.1, 3.2),
+         [(strong, 9, hot, "Strong El Niño", strong), (weak, strong, warm, "El Niño", weak),
+          (-strong, enso["la_nina"], cool, "La Niña", enso["la_nina"]), (-9, -strong, cold, "Strong La Niña", -strong)]),
+        ("dmi_cpc", "Dipole Mode Index (monthly)", None,
+         [(iod["positive"], 9, warm, "Positive IOD", iod["positive"]), (-9, iod["negative"], cool, "Negative IOD", iod["negative"])]),
+    ]
     style = {"font.family": "DejaVu Sans", "font.size": 8, "text.color": ink, "axes.labelcolor": muted,
-             "xtick.color": muted, "ytick.color": muted, "axes.edgecolor": grid}
+             "xtick.color": muted, "ytick.color": muted}
     with plt.rc_context(style):
-        fig, axes = plt.subplots(2, 1, figsize=(7.2, 5.0), sharex=True, layout="constrained")
-        for ax, (column, title, color, limits) in zip(axes, panels):
+        fig, axes = plt.subplots(2, 1, figsize=(7.2, 5.4), sharex=True, layout="constrained")
+        for ax, (column, title, limits, bands) in zip(axes, panels):
             data = table.loc[start:end, column].dropna()
+            low, high = limits or (min(data.min(), iod["negative"]) - 0.35, max(data.max(), iod["positive"]) + 0.35)
+            ax.set_ylim(min(low, data.min() - 0.3), max(high, data.max() + 0.3))
+            for bottom, top, colour, name, limit in bands:
+                ax.axhspan(bottom, top, color=colour, linewidth=0, zorder=0)
+                ax.axhline(limit, color=muted, linewidth=0.7, dashes=(6, 4), zorder=1)
+                ax.annotate(f"{name} {limit:+.1f}".replace("-", "\u2212"), (1, limit), xycoords=("axes fraction", "data"),
+                            xytext=(4, 0), textcoords="offset points", va="center", fontsize=7, color=muted)
+            ax.axhline(0, color="#9a9a9a", linewidth=0.8, zorder=1)
             for year, row in seasons[seasons["role"] != ""].iterrows():
                 left, right = pd.Timestamp(year, 10, 1), pd.Timestamp(year + 1, 4, 1)
-                ax.axvspan(left, right, color="#efefef", linewidth=0, zorder=0)
+                for edge in (left, right):
+                    ax.axvline(edge, color="#9a9a9a", linewidth=0.6, linestyle=":", zorder=1)
+                ax.plot([left, right], [1, 1], transform=ax.get_xaxis_transform(), color=ink, linewidth=3, solid_capstyle="butt", clip_on=False, zorder=5)
                 if ax is axes[0]:
                     role = {"El Nino reference": "El Niño", "Neutral baseline": "Neutral"}.get(row["role"], row["role"])
                     ax.annotate(f"{row['season']}\n{role}", (left + (right - left) / 2, 1), xycoords=("data", "axes fraction"),
-                                xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=7, color=muted)
-            ax.axhline(0, color="#bdbdbd", linewidth=0.8, zorder=1)
-            for value, name in limits:
-                ax.axhline(value, color=muted, linewidth=0.9, dashes=(6, 4), zorder=1)
-                ax.annotate(f"{name} {value:+.1f}".replace("-", "\u2212"), (1, value), xycoords=("axes fraction", "data"),
-                            xytext=(4, 0), textcoords="offset points", va="center", fontsize=7, color=muted)
-            ax.plot(data.index, data, color=color, linewidth=1.6, solid_capstyle="round", solid_joinstyle="round", zorder=3)
-            ax.plot(data.index[-1], data.iloc[-1], "o", color=color, markersize=6, markeredgecolor="white", markeredgewidth=1.2, zorder=4)
+                                xytext=(0, 4), textcoords="offset points", ha="center", va="bottom", fontsize=7)
+            ax.plot(data.index, data, color=ink, linewidth=1.5, solid_joinstyle="round", zorder=3)
+            ax.plot(data.index[-1], data.iloc[-1], "o", color=ink, markersize=6, markeredgecolor="white", markeredgewidth=1.2, zorder=4)
             when = f"{SEASONS[data.index[-1].month - 1]} {data.index[-1].year}" if column == "oni" else f"{data.index[-1]:%b %Y}"
             ax.annotate(f"{data.iloc[-1]:+.2f}\n{when}", (data.index[-1], data.iloc[-1]), xytext=(-7, 0),
                         textcoords="offset points", ha="right", va="center", fontsize=7)
-            ax.set_title(title, loc="left", fontsize=9, fontweight="bold", pad=28 if ax is axes[0] else 6)
+            ax.set_title(title, loc="left", fontsize=9, fontweight="bold", pad=28 if ax is axes[0] else 8)
             ax.set_ylabel("Anomaly (°C)")
-            ax.grid(axis="y", color=grid, linewidth=0.6)
-            ax.set_axisbelow(True)
-            ax.spines[["top", "right", "left"]].set_visible(False)
+            ax.spines[:].set_visible(False)
             ax.tick_params(length=0)
-            ax.margins(y=0.12)
         fig.align_ylabels(axes)
         axes[1].set_xlim(start, end)
         axes[1].xaxis.set_major_locator(mdates.YearLocator())
         axes[1].xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
-        fig.supxlabel("Data: NOAA CPC (ONI, ERSSTv6 DMI). Shading marks October–March.", fontsize=7, color=muted, x=0.01, ha="left")
+        fig.supxlabel("Data: NOAA CPC (ONI, ERSSTv6 DMI). Black bars mark the October–March seasons compared.", fontsize=7, color=muted, x=0.01, ha="left")
         fig.savefig(path, dpi=300, facecolor="white")
         plt.close(fig)
 
@@ -332,8 +384,9 @@ def run(config: dict[str, Any]) -> pd.DataFrame:
     out.mkdir(parents=True, exist_ok=True)
     table.to_csv(out / "climate_indices.csv", date_format="%Y-%m-%d", float_format="%.3f")
     seasons.to_csv(out / "wet_seasons.csv")
-    plot_indices(table, seasons, climate, out / "climate_indices.png")
-    log.info("Wrote climate_indices.csv, wet_seasons.csv and climate_indices.png to %s", out)
+    write_summary(table, seasons, climate, out / "enso_summary.md")
+    plot_indices(table, seasons, climate, out / "enso_iod_timeline.png")
+    log.info("Wrote climate_indices.csv, wet_seasons.csv, enso_summary.md and enso_iod_timeline.png to %s", out)
     return seasons
 
 

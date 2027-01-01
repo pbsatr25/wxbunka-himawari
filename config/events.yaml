@@ -1,0 +1,33 @@
+# Tier-2 extreme rainfall events, fetched every 10 minutes by:
+#     python -m src.ingest.batch_runner --mode event --dry-run
+#
+# Register 3-5 events from BMKG, BNPB or news reports. Set `enabled: true` only
+# when the times and the source are checked; disabled events are never fetched
+# unless named with --event-id.
+#
+#   event_id          unique, letters, digits and hyphens
+#   name              short description
+#   province          one or more of: DKI Jakarta, Jawa Barat, Jawa Tengah,
+#                     Daerah Istimewa Yogyakarta, Jawa Timur, Banten
+#   start_utc/end_utc UTC (WIB minus 7 hours), inclusive, at most 72 hours apart
+#   source_reference  link or document that reports the event
+#   notes             impact, rainfall amount, open questions
+
+events:
+  - event_id: TEMPLATE-1
+    enabled: false
+    name: "Widespread storm of 19 December 2026 (seen by satellite, no report found yet)"
+    province: [Jawa Tengah, Jawa Timur, Jawa Barat]
+    start_utc: "2026-12-19T06:00"
+    end_utc: "2026-12-19T18:00"
+    source_reference: "TODO: BMKG, BNPB or news link"
+    notes: "Cloud tops down to 179 K. Confirm rainfall and impact before enabling."
+
+  - event_id: TEMPLATE-2
+    enabled: false
+    name: "TODO: place and type of event"
+    province: [Jawa Barat]
+    start_utc: "2026-11-15T06:00"
+    end_utc: "2026-11-15T18:00"
+    source_reference: "TODO: BMKG, BNPB or news link"
+    notes: "TODO: replace the dates, rainfall amount and impact"

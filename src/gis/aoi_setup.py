@@ -4,7 +4,8 @@
 
 Writes to data/geo/:
     java_admin.gpkg                 layers `regencies` and `provinces` (for QGIS)
-    java_regencies.geojson, java_provinces.geojson   simplified, for the WebGIS
+    java_admin_web.geojson          both layers, simplified, for the WebGIS
+    java_land_sea_mask.nc           1 = Java land, 0 = sea or other land (Himawari grid)
     java_mask_<grid>.nc             land and Java fractions, region code per cell
     java_weights_<grid>.parquet     area of each region in each cell
 
@@ -105,8 +106,10 @@ def write_vectors(java: gpd.GeoDataFrame, config: dict[str, Any], folder: Path) 
     # coverage_simplify keeps shared borders identical, so no gaps appear.
     light = java.set_geometry(coverage_simplify(java.geometry.values, config["boundaries"]["web_simplify_deg"]), crs=java.crs)
     light_provinces = light.dissolve("province_code", as_index=False)[["province_code", "province", "geometry"]]
-    for name, layer in (("java_regencies", light), ("java_provinces", light_provinces)):
-        layer.to_file(folder / f"{name}.geojson", driver="GeoJSON", COORDINATE_PRECISION=5, RFC7946="YES")
+    web = pd.concat([light_provinces.assign(level="province"), light.assign(level="regency")], ignore_index=True)
+    web["regency_code"] = web["regency_code"].astype("Int64")  # empty for provinces
+    web["is_regency"] = web["is_regency"].eq(True)
+    web.to_file(folder / "java_admin_web.geojson", driver="GeoJSON", COORDINATE_PRECISION=5, RFC7946="YES")
 
 
 # ------------------------------------------------------------- Masks and weights
@@ -181,6 +184,13 @@ def build_mask(weights: pd.DataFrame, resolution: float, config: dict[str, Any])
     return mask.rio.write_crs(config["grid"]["crs"], grid_mapping_name="crs")
 
 
+def land_sea_mask(mask: xr.Dataset) -> xr.Dataset:
+    """Binary mask: 1 where at least half the cell is Java land."""
+    flag = (mask["java_fraction"] >= 0.5).astype("int8")
+    flag.attrs = {"long_name": "Java land mask", "flag_values": np.array([0, 1], "int8"), "flag_meanings": "sea_or_other_land java_land"}
+    return flag.to_dataset(name="java_land").assign_attrs(mask.attrs).rio.write_crs(mask.rio.crs, grid_mapping_name="crs")
+
+
 def load_weights(grid: str, config: dict[str, Any]) -> pd.DataFrame:
     """Weights for `himawari` or `chirps` data, as written by this module."""
     path = resolve_path(config, "geo") / f"java_weights_{grid}.parquet"
@@ -243,7 +253,10 @@ def run(config: dict[str, Any]) -> gpd.GeoDataFrame:
         if absent:
             log.warning("%s grid: no cells for regencies %s", name, sorted(absent))
         weights.to_parquet(folder / f"java_weights_{name}.parquet", index=False)
-        build_mask(weights, resolution, config).to_netcdf(folder / f"java_mask_{name}.nc", engine="netcdf4")
+        mask = build_mask(weights, resolution, config)
+        mask.to_netcdf(folder / f"java_mask_{name}.nc", engine="netcdf4")
+        if name == "himawari":
+            land_sea_mask(mask).to_netcdf(folder / "java_land_sea_mask.nc", engine="netcdf4", encoding={"java_land": {"zlib": True}})
         log.info("%s grid: %d cells touch Java", name, weights.loc[weights["regency_code"] != OTHER_LAND, ["lat", "lon"]].drop_duplicates().shape[0])
     log.info("Wrote boundaries, masks and weights to %s", folder)
     return java

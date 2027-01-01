@@ -133,11 +133,11 @@ class ClassificationTests(unittest.TestCase):
         row = ev.classify_seasons(table([0.0] * 6), climate(2015, 2015)).loc[2015]
         self.assertEqual((row["enso"], row["iod"]), ("No data", "No data"))
 
-    def test_neutral_choice_prefers_quiet_iod_then_small_roni(self):
+    def test_neutral_choice_is_smallest_oni_plus_dmi(self):
         seasons = pd.DataFrame(
             {"enso": ["Neutral", "Neutral", "Neutral", "La Nina", "Neutral"],
-             "iod": ["Positive", "Neutral", "Neutral", "Neutral", "Neutral"],
-             "roni_peak": [0.1, -0.9, 0.5, 0.0, 0.0],
+             "oni_peak": [0.1, -0.4, 0.3, 0.0, 0.0],
+             "dmi_son": [0.9, -0.3, 0.2, 0.0, 0.0],
              "provisional": [False, False, False, False, True]},
             index=[2016, 2017, 2018, 2019, 2020],
         )
@@ -164,7 +164,11 @@ class EndToEndTests(unittest.TestCase):
             written = pd.read_csv(Path(folder) / "climate_indices.csv", parse_dates=["month"])
             self.assertEqual(list(written.columns), ["month", "oni", "roni", "dmi_cpc", "dmi_hadisst"])
             self.assertEqual(len(pd.read_csv(Path(folder) / "wet_seasons.csv")), 12)
-            self.assertEqual((Path(folder) / "climate_indices.png").read_bytes()[:4], b"\x89PNG")
+            self.assertEqual((Path(folder) / "enso_iod_timeline.png").read_bytes()[:4], b"\x89PNG")
+            summary = (Path(folder) / "enso_summary.md").read_text(encoding="utf-8")
+        self.assertIn("2026/27 (provisional): Strong El Nino, ONI +2.00", summary)
+        self.assertEqual(summary.count("| El Nino reference |"), 2)
+        self.assertEqual(summary.count("| Neutral baseline |"), 1)
         self.assertEqual(seasons.loc[2026, "role"], "Study")
         self.assertIn("2026/27 (provisional): Strong El Nino", ev.describe_study(seasons, 2026))
 

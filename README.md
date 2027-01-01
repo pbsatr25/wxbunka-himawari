@@ -24,7 +24,7 @@ Phase 1 data pipeline for the 2nd Satellite Observation Data Utilization Contest
    python scripts/verify_scene.py
    ```
 
-   `verify_scene.py` processes one real scene from each satellite (72 MB) and saves maps to `data/processed/qc/`. Both should say `PASS`.
+   `verify_scene.py` processes one real scene from each satellite (72 MB) and saves three-panel figures to `data/processed/qc/`. Both should say `PASS`.
 
 Run every command below from the repository root, in Miniforge Prompt, with `wxbunka` active.
 
@@ -36,29 +36,49 @@ Run every command below from the repository root, in Miniforge Prompt, with `wxb
 python -m src.climate.enso_validator
 ```
 
-Writes `climate_indices.csv`, `wet_seasons.csv` and the 300-DPI figure to `data/processed/climate/`. Run it again each month: NOAA publishes a new ONI value and may revise recent ones.
+Writes the verdict and comparison seasons (`enso_summary.md`), `climate_indices.csv`, `wet_seasons.csv` and `enso_iod_timeline.png` to `data/processed/climate/`. Run it again each month: NOAA publishes a new ONI value and may revise recent ones.
 
 ### 2. Himawari imagery
 
-One month of 6-hourly scenes for the study season (124 scenes, about 1.8 GB downloaded and 150 MB kept):
+See what the four seasons would cost. This downloads nothing:
 
 ```powershell
-python -m src.ingest.himawari_pipeline --mode macro --start 2026-12-01 --end 2026-12-31
+python -m src.ingest.batch_runner --mode macro --dry-run
 ```
 
-One month of the 2015/16 El Niño (about 7.1 GB downloaded, because those years have no segmented files):
+Fetch them (6-hourly, October to March). On 1 January 2027 this meant 2,437 scenes, 67 GB of traffic and 2.7 GB on disk:
 
 ```powershell
-python -m src.ingest.himawari_pipeline --mode macro --start 2016-01-01 --end 2016-01-31
+python -m src.ingest.batch_runner --mode macro
 ```
 
-A heavy-rain case every 10 minutes, with GeoTIFFs for QGIS and the WebGIS:
+Add `--season 2023` to fetch one season only. 2015/16 alone needs 42 GB, because those years have no segmented files.
+
+Registered heavy-rain events, every 10 minutes (edit `config/events.yaml` first):
+
+```powershell
+python -m src.ingest.batch_runner --mode event --dry-run
+```
+
+Join a finished month into one file for time-series work:
+
+```powershell
+python -m src.ingest.stacker --month 2026-12
+```
+
+Any other period, with GeoTIFFs for QGIS and the WebGIS:
 
 ```powershell
 python -m src.ingest.himawari_pipeline --mode event --start 2026-12-31T03:00 --end 2026-12-31T12:00 --cog
 ```
 
 Times are UTC (WIB minus 7 hours). Interrupt with Ctrl+C at any time; the same command continues where it stopped. Run one instance at a time.
+
+Test the cirrus filter at 16:00, 19:00 and 22:00 WIB, with a three-panel figure of each scene (needs the land mask from task 4; downloads about 250 MB on a new computer):
+
+```powershell
+python scripts/validate_swd_filter.py
+```
 
 ### 3. Rainfall
 
@@ -90,16 +110,48 @@ by_regency = region_mean(rain, weights)           # also "province" or "java"
 
 For Himawari data use `load_weights("himawari", ...)`.
 
+### 5. Statistics per regency
+
+```powershell
+python -m src.gis.zonal_stats --name rain_202611 data/processed/rainfall/chirps/chirps_java_202611.nc
+python -m src.gis.zonal_stats --name cloud_6h_202612 data/processed/himawari_monthly/himawari_java_6h_202612.nc
+```
+
+Writes a table (Parquet and CSV) and a GeoJSON for the WebGIS to `data/processed/zonal/`.
+
+### 6. Web page
+
+Open `web/index.html` in a browser; it needs internet for the map library and the font. To show other months, make the two tables with `zonal_stats`, then:
+
+```powershell
+python -m src.viz.web_data --rain rain_202611 --cloud cloud_6h_202612
+```
+
+This rewrites `web/data.js`; the texts on the page follow the months. Each table must cover one month.
+
+### 7. Receiving kit (Week 3)
+
+Follow [docs/receiving_kit_protocol.md](docs/receiving_kit_protocol.md), then:
+
+```powershell
+python -m src.validation.kit_crossval capture.tif capture.json
+```
+
 ## Outputs
 
 | Path | Content |
 | :--- | :--- |
 | `data/processed/himawari_nc/YYYY/MM/` | One NetCDF per scene: B08, B13, B15 and SWD (B13 − B15) in kelvin, 0.02° grid |
+| `data/processed/himawari_monthly/` | One NetCDF per month, 6-hourly, chunked for time series |
+| `data/processed/zonal/` | Cloud and rainfall statistics per regency |
+| `data/processed/validation/` | Receiving kit compared with Himawari |
 | `data/processed/himawari_cog/YYYY/MM/` | B13 as Cloud Optimized GeoTIFF |
 | `data/processed/rainfall/chirps/` | One NetCDF per month: daily rainfall in mm, 0.05° grid, land plus a narrow strip of coastal sea |
+| `data/processed/qc/` | `diagnostic_*.png` (B13, SWD, B08 panels) and `swd_validation.csv` |
 | `data/processed/climate/` | Indices, classified seasons, figure |
 | `data/geo/java_admin.gpkg` | Regencies and provinces in full detail, for QGIS |
-| `data/geo/java_*.geojson` | The same, simplified for the WebGIS |
+| `data/geo/java_admin_web.geojson` | The same, simplified for the WebGIS; `level` is `province` or `regency` |
+| `data/geo/java_land_sea_mask.nc` | 1 = Java land, 0 = sea or other land, on the Himawari grid |
 | `data/geo/java_mask_*.nc`, `java_weights_*.parquet` | Land mask and region weights on the Himawari and CHIRPS grids |
 | `data/metadata/himawari_catalog.parquet` | Status and quality metrics of every scene |
 
@@ -124,6 +176,7 @@ Removing `S0710` from `himawari.segments` nearly halves segmented downloads. In 
 - **Daily rainfall.** CHIRPS v3 daily values are 5-day totals split by IMERG. Prefer 5-day or monthly totals; do not use them alone for daily extremes.
 - **Preliminary data.** Recent CHIRPS days are marked by `preliminary = 1`.
 - **Edge of the area.** The Kangean islands (Sumenep) east of 115.5°E are outside the grid. Three areas in the boundary file are reservoirs or forest, not regencies (codes 3288, 3388, 3399); they count as Java but get no regency average.
+- **Cirrus filter.** SWD < 2 K removes thin cirrus but also part of the coldest cloud, where the signal is noisy. Nothing is deleted: every file keeps B13 and SWD, so the limit (`cirrus_min_swd_k`) can change without new downloads.
 - **Infrared only.** A cold cloud top suggests heavy rain but does not measure it.
 
 ## GSMaP hourly rainfall (not active yet)
@@ -131,7 +184,7 @@ Removing `S0710` from `himawari.segments` nearly halves segmented downloads. In 
 On 1 January 2027 JAXA's GSMaP FTP service was [suspended after unauthorized access](https://earth.jaxa.jp/service-status/en.html). G-Portal is the remaining JAXA route; it was under maintenance until about 4 January.
 
 1. Register at [G-Portal](https://gportal.jaxa.jp/gpr/).
-2. Copy `.env.example` to `.env` and fill in the account.
+2. Copy `.env.example` to `.env` and fill in `GSMAP_USER` and `GSMAP_PASS`.
 3. Until automatic transfer is added, download the hourly HDF5 files from the website and read them:
 
    ```python
@@ -151,4 +204,4 @@ The reader has only been tested on synthetic files. Check the first real file ag
 - CHIRPS v3: Climate Hazards Center, UC Santa Barbara, [doi:10.1038/s41597-026-07096-4](https://doi.org/10.1038/s41597-026-07096-4)
 - ONI, RONI and DMI: NOAA Climate Prediction Center; HadISST DMI: NOAA PSL
 - Administrative boundaries: BPS (Statistics Indonesia) via [OCHA](https://data.humdata.org/dataset/cod-ab-idn), CC BY-IGO
-- Coastlines on the quick-look maps: Natural Earth
+- Fallback coastlines: Natural Earth

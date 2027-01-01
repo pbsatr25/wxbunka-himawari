@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hujan dan awan badai di Jawa</title>
+<meta name="description" content="Peta hujan dan awan badai per kabupaten di Jawa, dari data satelit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-layer="rain">
+
+<main>
+  <div class="hero">
+    <section class="sea" aria-labelledby="title">
+      <header>
+        <h1 id="title">Hujan dan awan badai di Jawa</h1>
+        <p id="subtitle"></p>
+        <fieldset class="switch">
+          <legend class="sr-only">Data yang ditampilkan di peta</legend>
+          <label><input type="radio" name="layer" value="rain" checked><span>Hujan</span></label>
+          <label><input type="radio" name="layer" value="cloud"><span>Awan badai</span></label>
+        </fieldset>
+      </header>
+      <div id="map" role="region" aria-label="Peta kabupaten dan kota di Jawa"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <aside class="panel" aria-label="Rincian">
+      <label class="pick">Kabupaten atau kota
+        <select id="pick"><option value="">Seluruh Jawa</option></select>
+      </label>
+      <div id="detail" aria-live="polite"></div>
+    </aside>
+  </div>
+
+  <div class="below">
+    <section class="notes">
+      <h2>Cara membaca angkanya</h2>
+      <p><strong>Hujan</strong> adalah jumlah air hujan selama sebulan, dirata-ratakan di seluruh wilayah kabupaten. Angka 100 mm berarti air setinggi 10 cm kalau tidak mengalir atau meresap.</p>
+      <p><strong>Awan badai</strong> adalah awan tebal yang puncaknya lebih dingin dari minus 53 °C. Angka 8% berarti rata-rata 8% wilayah kabupaten tertutup awan badai setiap kali satelit memotret. Satelit dipakai empat kali sehari: jam 01.00, 07.00, 13.00, dan 19.00 WIB.</p>
+      <p>Kedua angka ini perkiraan, bukan hasil alat ukur di setiap kabupaten. Data hujan dan awan di halaman ini berasal dari bulan yang berbeda, jadi jangan dibandingkan langsung.</p>
+      <h3>Sumber data</h3>
+      <ul>
+        <li>Hujan: CHIRPS v3, Climate Hazards Center, UC Santa Barbara</li>
+        <li>Awan: satelit Himawari-9, Badan Meteorologi Jepang (JMA), lewat NOAA Open Data</li>
+        <li>Batas wilayah: BPS lewat OCHA, lisensi CC BY-IGO, bentuknya disederhanakan</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Semua kabupaten dan kota</h2>
+      <div class="table" tabindex="0" role="region" aria-label="Tabel semua kabupaten dan kota">
+        <table>
+          <thead><tr><th scope="col">Nama</th><th scope="col">Provinsi</th><th scope="col" class="number" id="head-rain">Hujan (mm)</th><th scope="col" class="number" id="head-cloud">Awan badai (%)</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div id="tip" hidden></div>
+
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

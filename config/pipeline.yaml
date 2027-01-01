@@ -61,6 +61,20 @@ himawari:
   convective_thresholds_k:
     deep: 220.0
     very_deep: 208.0
+  # Cold cloud with B13 - B15 at or above this is treated as thin cirrus.
+  cirrus_min_swd_k: 2.0
+
+# ---------------------------------------------------------------- Batch runs
+batch:
+  # Seasons fetched by `batch_runner --mode macro`, study season first.
+  seasons: [2026, 2024, 2023, 2015]
+  workers: 3                # scenes processed at the same time
+  stop_after_failures: 10   # consecutive failures, e.g. when the network is down
+  min_free_disk_gb: 5
+  # Used by --dry-run only until the catalog holds real figures.
+  typical_mb:
+    segmented: {download: 14.8, output: 1.1}
+    full_disk: {download: 57.3, output: 1.1}
 
 # ------------------------------------------------------------- Quality control
 qa:
@@ -132,7 +146,7 @@ rainfall:
     # JAXA's GSMaP FTP (hokusai.eorc.jaxa.jp) is suspended (checked 2027-01-01).
     # G-Portal (SFTP) is the remaining JAXA route. Its GSMaP folder is not
     # confirmed: fill in remote_dir after the first login.
-    host: ftp.gportal.jaxa.jp
+    host: ftp.gportal.jaxa.jp    # GSMAP_HOST in .env overrides this
     port: 2051
     remote_dir: null
     filename_pattern: "GPMMRG_MAP_{time:%y%m%d%H%M}_H_L3S_MCH_*.h5"
@@ -152,13 +166,27 @@ boundaries:
   web_simplify_deg: 0.002   # ~200 m, for the WebGIS copies only
   oversample: 10            # sub-cells per cell side when measuring area shares
 
+# --------------------------------------------- Receiving kit cross-validation
+validation:
+  cloud_threshold_k: 245.0        # colder than this counts as cloud
+  # A full-disk scan takes about 10 minutes, north to south, so Java is seen
+  # roughly 5 minutes after the nominal scene time.
+  java_scan_offset_min: 5
+  max_time_difference_min: 10
+  min_overlap_fraction: 0.05      # of the Java grid
+  structure_window_px: 7
+
 # ----------------------------------------------------------------------- Paths
 paths:
   temp: data/temp
   climate: data/processed/climate
   himawari_nc: data/processed/himawari_nc
   himawari_cog: data/processed/himawari_cog
+  himawari_monthly: data/processed/himawari_monthly
   rainfall: data/processed/rainfall
   qc: data/processed/qc
   geo: data/geo
+  zonal: data/processed/zonal
+  validation: data/processed/validation
+  events: config/events.yaml
   catalog: data/metadata/himawari_catalog.parquet

@@ -240,11 +240,15 @@ class GSMaPTests(unittest.TestCase):
 
     def test_credentials_come_from_env_file(self):
         env = self.root / ".env"
-        env.write_text("GPORTAL_USERNAME=someone\nGPORTAL_PASSWORD=pw\n", encoding="utf-8")
+        env.write_text("GSMAP_USER=someone\nGSMAP_PASS=pw\nGSMAP_HOST=sftp.example.test\n", encoding="utf-8")
         with mock.patch.dict("os.environ", clear=False) as environ:
-            environ.pop("GPORTAL_USERNAME", None), environ.pop("GPORTAL_PASSWORD", None)
+            for name in ("GSMAP_USER", "GSMAP_PASS", "GSMAP_HOST"):
+                environ.pop(name, None)
             adapter = rp.GSMaPAdapter.from_env(self.config, env)
-        self.assertEqual((adapter.username, adapter.password), ("someone", "pw"))
+        self.assertEqual((adapter.username, adapter.password, adapter.host), ("someone", "pw", "sftp.example.test"))
+        adapter.password = ""
+        with self.assertRaisesRegex(rp.GSMaPNotReady, "sftp.example.test:2051: missing GSMAP_PASS in .env"):
+            adapter.fetch(self.when)
 
 
 if __name__ == "__main__":

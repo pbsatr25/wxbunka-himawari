@@ -117,13 +117,20 @@ class AoiSetupTests(unittest.TestCase):
             gis.run(self.config)
         self.assertEqual(
             sorted(path.name for path in self.root.iterdir()),
-            ["java_admin.gpkg", "java_mask_chirps.nc", "java_mask_himawari.nc", "java_provinces.geojson",
-             "java_regencies.geojson", "java_weights_chirps.parquet", "java_weights_himawari.parquet"],
+            ["java_admin.gpkg", "java_admin_web.geojson", "java_land_sea_mask.nc", "java_mask_chirps.nc",
+             "java_mask_himawari.nc", "java_weights_chirps.parquet", "java_weights_himawari.parquet"],
         )
         package = self.root / "java_admin.gpkg"
         self.assertEqual(len(gpd.read_file(package, layer="regencies")), 3)
         self.assertEqual(len(gpd.read_file(package, layer="provinces")), 1)
-        self.assertAlmostEqual(gpd.read_file(self.root / "java_regencies.geojson").union_all().area, 1.6, places=3)
+        web = gpd.read_file(self.root / "java_admin_web.geojson")
+        self.assertEqual(web["level"].value_counts().to_dict(), {"regency": 3, "province": 1})
+        for _, layer in web.groupby("level"):
+            self.assertAlmostEqual(layer.union_all().area, 1.6, places=3)
+        with xr.open_dataset(self.root / "java_land_sea_mask.nc") as mask:
+            self.assertEqual(mask["java_land"].shape, (225, 550))
+            self.assertEqual(np.unique(mask["java_land"]).tolist(), [0, 1])
+            self.assertAlmostEqual(float(mask["java_land"].sum()) * 0.02**2, 1.6, places=2)  # Bali excluded
         self.assertEqual(len(gis.load_weights("chirps", self.config).columns), 4)
 
     def test_weights_not_built_yet(self):
