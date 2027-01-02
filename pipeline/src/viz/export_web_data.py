@@ -3,8 +3,8 @@
     python -m src.viz.export_web_data
 
 Everything comes from files already on disk; nothing is downloaded. Settings are
-in the `web` section of config/pipeline.yaml. Until a cropland mask exists, rain
-figures are means over the whole regency, and meta.json says so.
+in the `web` section of config/pipeline.yaml. Rain figures are means over cropland
+when src.gis.cropland has run, otherwise over the whole regency; meta.json says which.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from scipy.ndimage import median_filter
 from shapely import MultiLineString, coverage_simplify, get_parts
 
 from src.gis.aoi_setup import OTHER_LAND, load_weights, region_mean
+from src.gis.cropland import EARTH_KM_PER_DEG, cropland_area_km2
 from src.gis.zonal_stats import zonal_stats
 from src.utils.config import DEFAULT_CONFIG, PIPELINE_ROOT, ConfigError, load_config, resolve_path
 from src.utils.convection import cold_cloud, deep_convection
@@ -35,7 +36,6 @@ log = logging.getLogger(__name__)
 PROVINCES = {31: "DKI Jakarta", 32: "West Java", 33: "Central Java", 34: "DI Yogyakarta", 35: "East Java", 36: "Banten"}
 # Upper edge of each class (K) and its colour, as in the legend of the site.
 CLOUD_CLASSES = [(240, "#22D3EE"), (224, "#FACC15"), (216, "#F97316"), (208, "#EF4444"), (205, "#A855F7")]
-EARTH_KM_PER_DEG = 111.32
 
 
 # ------------------------------------------------------------------ Dekads
@@ -157,9 +157,18 @@ def scene_path(time: pd.Timestamp, config: dict[str, Any]) -> Path:
     return resolve_path(config, "himawari_nc") / f"{time:%Y/%m}" / f"himawari_java_{time:%Y%m%d_%H%M}.nc"
 
 
-def regency_rain(start_year: int, config: dict[str, Any]) -> pd.DataFrame:
-    """Dekad totals, one row per regency."""
-    daily = region_mean(season_rain(start_year, config)["precip"], load_weights("chirps", config)).to_pandas()
+def cropland_weights(config: dict[str, Any]) -> pd.DataFrame | None:
+    """Cropland of each regency in each rainfall cell, or None until src.gis.cropland has run."""
+    return load_weights("chirps_cropland", config) if (resolve_path(config, "geo") / "java_weights_chirps_cropland.parquet").exists() else None
+
+
+def regency_rain(start_year: int, config: dict[str, Any], farmed: list[int]) -> pd.DataFrame:
+    """Dekad totals, one row per regency: over cropland where `farmed`, else over the whole regency."""
+    precip = season_rain(start_year, config)["precip"]
+    daily = region_mean(precip, load_weights("chirps", config)).to_pandas()
+    if farmed:
+        weights = cropland_weights(config)
+        daily[farmed] = region_mean(precip, weights[weights["regency_code"].isin(farmed)]).to_pandas()[farmed]
     return dekad_totals(daily, start_year)
 
 
@@ -178,8 +187,13 @@ def extreme_clouds(config: dict[str, Any]) -> tuple[pd.DataFrame, list[pd.Timest
     return table.groupby("regency_code").agg(events=("event", "sum"), coldest=("b13_min_k", "min")), times
 
 
-def regency_records(rain: dict[int, pd.DataFrame], names: pd.DataFrame, clouds: pd.DataFrame, settings: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:
-    """One record per regency, and the newest complete dekad."""
+def regency_records(
+    rain: dict[int, pd.DataFrame], names: pd.DataFrame, clouds: pd.DataFrame, settings: dict[str, Any], cropland: pd.Series | None = None,
+) -> tuple[list[dict[str, Any]], str]:
+    """One record per regency, and the newest complete dekad.
+
+    With `cropland` (km2), a regency below the minimum gets no planting status.
+    """
     threshold, run = settings["wet_dekad_mm"], settings["onset_dekads"]
     current, normal = rain[settings["season"]], rain[settings["normal_season"]]
     complete = current.columns[current.notna().all()]
@@ -197,10 +211,13 @@ def regency_records(rain: dict[int, pd.DataFrame], names: pd.DataFrame, clouds: 
         delay = None if usual_onset is None else onset - usual_onset
         if delay is not None and status != "ready_to_plant":
             delay = max(delay, 0)  # not started yet: late only once the usual date has passed
+        area = None if cropland is None else float(cropland.get(code, 0))
+        if area is not None and area < settings["min_cropland_km2"]:
+            status, delay = None, None
         others = {year: frame.loc[code].to_numpy() for year, frame in rain.items()}
         records.append({
             "regency_id": str(code), "name": row["regency"], "province": PROVINCES[code // 100],
-            "cropland_area_km2": None, "planting_status": status, "wet_dekads_in_a_row": streak,
+            "cropland_area_km2": None if area is None else round(area, 2 if area < 10 else None), "planting_status": status, "wet_dekads_in_a_row": streak,
             "onset_delay_dekads": delay,
             "rain_since_oct1_mm": number(values.sum()), "normal_since_oct1_mm": number(usual[:count].sum()),
             "rainfall_anomaly_pct": number(100 * (values.sum() / usual[:count].sum() - 1)),
@@ -294,9 +311,12 @@ def run(config: dict[str, Any], target: Path) -> None:
     shapes = regency_shapes(config)
     names = shapes.assign(code=shapes["regency_id"].astype(int)).set_index("code")[["regency"]].sort_index()
 
-    rain = {year: regency_rain(year, config) for year in {settings["season"], settings["normal_season"], 2015, 2023}}
+    weights = cropland_weights(config)
+    cropland = None if weights is None else cropland_area_km2(weights, config["rainfall"]["chirps"]["resolution_deg"])
+    farmed = [] if cropland is None else sorted(cropland.index[cropland >= settings["min_cropland_km2"]])
+    rain = {year: regency_rain(year, config, farmed) for year in {settings["season"], settings["normal_season"], 2015, 2023}}
     clouds, times = extreme_clouds(config)
-    records, active = regency_records(rain, names, clouds, settings)
+    records, active = regency_records(rain, names, clouds, settings, cropland)
     dekads = [item["dekad"] for item in records[0]["dekad_history"]]
 
     daily = season_rain(settings["season"], config)
@@ -316,7 +336,7 @@ def run(config: dict[str, Any], target: Path) -> None:
         "last_updated_utc": f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "active_season": season, "active_dekad": active,
         "chirps_data_status": "preliminary" if preliminary else "final", "chirps_version": config["rainfall"]["chirps"]["version"],
         "chirps_last_day": str(daily["time"].values[-1])[:10],
-        "rain_basis": "regency", "normal_season": season_name(settings["normal_season"]), "wet_dekad_mm": settings["wet_dekad_mm"],
+        "rain_basis": "regency" if cropland is None else "cropland", "normal_season": season_name(settings["normal_season"]), "wet_dekad_mm": settings["wet_dekad_mm"],
         "climate_indices": {
             "oni_latest": round(float(oni.iloc[-1]), 2), "oni_regime": regime(settings["season"]), "oni_month": f"{oni.index[-1]:%Y-%m}",
             "dmi_latest": round(float(dmi.iloc[-1]), 2), "dmi_month": f"{dmi.index[-1]:%Y-%m}", "source": "NOAA CPC",
@@ -347,6 +367,7 @@ def run(config: dict[str, Any], target: Path) -> None:
     gpd.GeoSeries([MultiLineString(coast)], crs=shapes.crs).to_file(target / "java_coast.geojson", driver="GeoJSON", COORDINATE_PRECISION=3)
 
     table = pd.DataFrame(records)
+    table.insert(4, "rain_basis", ["cropland" if int(code) in farmed else "regency" for code in table["regency_id"]])
     history = pd.DataFrame([{f"rain_mm_{item['dekad']}": item["rain_mm"] for item in record["dekad_history"]} for record in records])
     (target / "exports").mkdir(parents=True, exist_ok=True)
     pd.concat([table.drop(columns="dekad_history"), history], axis=1).to_csv(target / "exports" / "tanijawa_regencies_latest.csv", index=False)

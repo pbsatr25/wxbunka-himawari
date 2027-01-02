@@ -59,7 +59,7 @@ test("ranking, classes and the sentence", () => {
   assert.deepEqual(list.map((item) => item.planting_status), ["delay_planting", "false_start", "false_start", "ready_to_plant", null]);
   assert.equal(list[1].rainfall_anomaly_pct, -70);
   assert.equal(countByStatus(list).false_start, 2);
-  assert.equal(headline(list), "1 of 5 regencies is ready to plant, most of them in West Java. None yet in DI Yogyakarta.");
+  assert.equal(headline(list), "1 of 4 regencies is ready to plant, most of them in West Java. None yet in DI Yogyakarta.");
   assert.deepEqual([5, -20, -20.1, -50, -62, -62.1, null].map(rainClass), [0, 0, 1, 2, 3, 4, null]);
   assert.deepEqual([1, 2, 0, -1, null].map(delayText), ["1 dekad late", "2 dekads late", "Not late", "1 dekad early", "Onset date unknown"]);
 });

@@ -18,7 +18,7 @@ const RULES: Record<PlantingStatus | "none", string> = {
   false_start: "A dekad reached 50 mm, then a later one fell short, and the onset is not confirmed.",
   transition_caution: "One or two wet dekads in a row. Onset is not confirmed.",
   ready_to_plant: "Three dekads in a row at 50 mm or more, the BMKG onset rule.",
-  none: "No rice or field pixels, so no status is given.",
+  none: "Under 1 km² of cropland, so no status is given.",
 };
 
 function DialogBody({ dataRef }: { dataRef: React.RefObject<HTMLHeadingElement | null> }) {
@@ -29,7 +29,7 @@ function DialogBody({ dataRef }: { dataRef: React.RefObject<HTMLHeadingElement |
     [`CHIRPS v${meta?.chirps_version ?? "3.0"}`, "Onset, rain compared", meta ? `${meta.chirps_data_status === "preliminary" ? "Preliminary" : "Final"}, to ${day(meta.chirps_last_day)}` : ""],
     ["Himawari-9 AHI", "Extreme cloud, replay", "Every 6 hours, replay every 10 min"],
     ["NASA GIBS, Himawari-9", "Newest picture on the replay page", "Every 10 min, about 50 min late"],
-    ["ESA WorldCover, 10 m", "Cropland mask", masked ? "Fixed" : "Not applied yet"],
+    ["ESA WorldCover, 10 m", "Cropland mask", masked ? "Map of 2021, CC BY 4.0" : "Not applied yet"],
     ["Meteor-M2-3 and M2-4", "Antenna validation", "Planned January to February 2027"],
     ["BPS boundaries", "Regencies", "From OCHA, CC BY-IGO"],
     ["ONI and IOD", "Season regime", meta?.climate_indices.source ?? ""],
@@ -100,7 +100,7 @@ export function MethodologyProvider({ children }: { children: ReactNode }) {
                 <div>
                   <Dialog.Title className="text-page font-bold">How the numbers are made</Dialog.Title>
                   <Dialog.Description className="text-label text-muted">
-                    {meta?.rain_basis === "cropland" ? "Every figure is a mean over cropland pixels, not the whole regency." : "Every figure is a mean over the whole regency. The cropland mask is not applied yet."}
+                    {meta?.rain_basis === "cropland" ? "Rain and planting status are means over cropland: paddy and other annual crops. Cloud figures cover the whole regency." : "Every figure is a mean over the whole regency. The cropland mask is not applied yet."}
                   </Dialog.Description>
                 </div>
                 <Dialog.Close asChild><IconButton label="Close" className="bg-card hover:bg-card-hover"><Icon of={X} size={20} /></IconButton></Dialog.Close>

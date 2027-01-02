@@ -116,7 +116,8 @@ export function countByStatus(regencies: Regency[]): Record<PlantingStatus, numb
 const listWords = (words: string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
 /** One sentence on where planting can start, written from the data. */
-export function headline(regencies: Regency[], short = false): string {
+export function headline(all: Regency[], short = false): string {
+  const regencies = all.filter((item) => item.planting_status);
   const ready = regencies.filter((item) => item.planting_status === "ready_to_plant");
   if (!ready.length) return "No regency is ready to plant yet. Keep the seed dry until the rain has settled.";
   const first = `${ready.length} of ${regencies.length} regencies ${ready.length === 1 ? "is" : "are"} ready to plant`;
@@ -146,7 +147,7 @@ export function advice(regency: Regency): string {
     case "delay_planting":
       return "No dekad has reached 50 mm since 1 October. Hold planting and save the seed.";
     default:
-      return "There are no rice or field pixels here, so we give no planting status. Extreme cloud is still counted.";
+      return "There is hardly any cropland here, so we give no planting status. Extreme cloud is still counted.";
   }
 }
 
@@ -209,7 +210,7 @@ export function fieldMessage(regency: Regency, lang: Lang, preliminary: boolean)
         body: `${id ? "Belum ada hujan yang cukup sejak 1 Oktober." : "There has not been enough rain since 1 October."} ${wait[0]}`,
       };
     default:
-      return { ...base, alert: "", headline: id ? "Tidak ada status tanam" : "No planting status", body: id ? "Tidak ada lahan sawah atau ladang di wilayah ini." : "There is no rice or field land here." };
+      return { ...base, alert: "", headline: id ? "Tidak ada status tanam" : "No planting status", body: id ? "Hampir tidak ada lahan pertanian di wilayah ini." : "There is hardly any cropland here." };
   }
 }
 

@@ -181,7 +181,21 @@ Planting status, from rain per dekad since 1 October:
 - Past storms are not updated by it. Fetch their scenes and run the exporter on a computer.
 - For a new season, change the years in the workflow together with the `web` section of `config/pipeline.yaml`.
 
-Known gaps: rain is a mean over the whole regency, because the cropland mask is not built yet; "normal" is the neutral 2024/25 season, not a 30-year mean. The site says both. Once the mask exists, change `rain_basis` in the exporter to `cropland` and the wording follows.
+### Cropland
+
+Rain and planting status are means over cropland, from [ESA WorldCover 2021](https://esa-worldcover.org/) (10 m, CC BY 4.0). To build the weights again, from `pipeline`:
+
+```powershell
+python -m src.gis.cropland
+```
+
+It reads about 95 MB once, keeps the map in `data/geo/worldcover/`, and writes `data/geo/java_weights_chirps_cropland.parquet`. That small file is in Git, so the scheduled update needs no download. Good to know:
+
+- The class is every annual crop: paddy, but also maize and vegetables. Do not quote the areas as paddy area.
+- Regencies with under 1 km² of cropland (`web.min_cropland_km2`) get no planting status.
+- Extreme cloud counts and the rain front strip still cover all land.
+
+Known gap: "normal" is the neutral 2024/25 season, not a 30-year mean. The site says so.
 
 Checks: `npm test --prefix web`, `npm run typecheck --prefix web` and `npm run build --prefix web`.
 

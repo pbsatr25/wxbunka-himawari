@@ -67,7 +67,7 @@ function legendItems(regencies: Regency[], layer: LayerId): LegendItem[] {
     const counts = countByStatus(regencies);
     const items = STATUS_ORDER.map((status) => ({ label: STATUS_LABEL[status].full, short: STATUS_LABEL[status].short, swatch: STATUS_STYLE[status].colour, count: counts[status] }));
     const none = regencies.filter((item) => !item.planting_status).length;
-    return none ? [...items, { label: "No cropland", short: "No cropland", swatch: NO_DATA, count: none }] : items;
+    return none ? [...items, { label: "Too little cropland", short: "Too little cropland", swatch: NO_DATA, count: none }] : items;
   }
   const classes = layer === "onset" ? DELAY_CLASSES : RAIN_CLASSES;
   const items: LegendItem[] = classes.map((label, index) => ({ label, short: label, swatch: SEQUENCE[index] }));

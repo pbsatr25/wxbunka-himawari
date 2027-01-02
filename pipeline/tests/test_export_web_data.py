@@ -73,6 +73,15 @@ class PlantingTests(unittest.TestCase):
         self.assertEqual((sleman["province"], sleman["extreme_cloud_events_30d"], sleman["min_bt_b13_k"]), ("DI Yogyakarta", 4, 204.2))
         self.assertIsNone(surabaya["onset_delay_dekads"])  # no onset in the neutral season either
 
+    def test_no_status_without_cropland(self):
+        rows = [[10, 60, 70, 80, 20, 30], [10, 20, 10, 20, 10, 20]]
+        rain = {year: season_frame(year, rows) for year in (2026, 2024, 2015, 2023)}
+        names = pd.DataFrame({"regency": ["Sleman", "Kota Surabaya"]}, index=[3404, 3578])
+        clouds = pd.DataFrame({"events": [1, 2], "coldest": [200.0, 201.0]}, index=names.index)
+        records, _ = regency_records(rain, names, clouds, {**SETTINGS, "min_cropland_km2": 1}, pd.Series({3404: 215.4, 3578: 0.4}))
+        self.assertEqual([(item["cropland_area_km2"], item["planting_status"]) for item in records], [(215, "ready_to_plant"), (0.4, None)])
+        self.assertIsNone(records[1]["onset_delay_dekads"])
+
     def test_gap_is_refused(self):
         with self.assertRaises(ValueError):
             self.records([[10, np.nan, 10, 10, 10, 60, 60]] * 2)

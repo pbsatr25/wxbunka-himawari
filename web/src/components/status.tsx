@@ -14,7 +14,7 @@ export const STATUS_STYLE: Record<Key, { icon: LucideIcon; solid: string; tint: 
   none: { icon: CircleDashed, solid: "bg-no-data text-ink", tint: "bg-card text-muted", colour: "#d4d4d4" },
 };
 
-export const statusLabel = (status: PlantingStatus | null) => (status ? STATUS_LABEL[status].full : "No cropland");
+export const statusLabel = (status: PlantingStatus | null) => (status ? STATUS_LABEL[status].full : "Too little cropland");
 
 export function StatusMark({ status, large = false }: { status: PlantingStatus | null; large?: boolean }) {
   const style = STATUS_STYLE[status ?? "none"];
@@ -28,7 +28,7 @@ export function StatusMark({ status, large = false }: { status: PlantingStatus |
 export function StatusPill({ status }: { status: PlantingStatus | null }) {
   const style = STATUS_STYLE[status ?? "none"];
   return (
-    <span className={cn("inline-flex h-7 shrink-0 items-center gap-1.5 rounded-sm px-2.5 text-caption font-bold", style.tint)}>
+    <span className={cn("inline-flex h-7 shrink-0 items-center gap-1.5 rounded-sm px-2.5 text-caption font-bold whitespace-nowrap", style.tint)}>
       <Icon of={style.icon} size={16} />
       {statusLabel(status)}
     </span>

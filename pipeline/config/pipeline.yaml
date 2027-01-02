@@ -175,6 +175,14 @@ boundaries:
   web_simplify_deg: 0.002   # ~200 m, for the WebGIS copies only
   oversample: 10            # sub-cells per cell side when measuring area shares
 
+# ------------------------------------------------------------------ Cropland
+cropland:
+  # ESA WorldCover 2021 v200, CC BY 4.0. Only the blocks over Java are read
+  # (~95 MB of 234 MB, checked 2027-01-02).
+  url: "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{tile}_Map.tif"
+  tile_deg: 3
+  class_value: 40           # cropland: annual crops, paddy included
+
 # --------------------------------------------- Receiving kit cross-validation
 validation:
   cloud_threshold_k: 245.0        # colder than this counts as cloud
@@ -190,6 +198,7 @@ web:
   season: 2026
   wet_dekad_mm: 50          # BMKG onset: three dekads in a row at 50 mm or more
   onset_dekads: 3
+  min_cropland_km2: 1       # below this a regency gets no planting status
   window_dekads: 6          # dekads shown in the chart and the rain front strip
   # No 30-year normal is on disk yet, so the neutral season stands in for it.
   normal_season: 2024
