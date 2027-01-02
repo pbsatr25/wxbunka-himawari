@@ -140,7 +140,7 @@ rainfall:
     final_url: "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/final/sat/netcdf/byYear/chirps-v3.0.sat.{year}.days_p05.nc"
     prelim_url: "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/prelim/sat/netcdf/byYear/chirps-v3.0_prelim.sat.{year}.days_p05.nc"
     # Copy of v3 on AWS by dynamical.org, for `--source aws`. The server above
-    # does not answer GitHub's machines. Checked 2027-01-02: 10-day totals agree
+    # does not always answer GitHub's machines. Checked 2027-01-02: 10-day totals agree
     # within 0.4 mm. Its final data split the 5-day totals into days with ERA5
     # instead of IMERG, so single days differ; use `chc` for daily values.
     mirror:

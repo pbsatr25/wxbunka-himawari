@@ -154,7 +154,7 @@ Open http://localhost:3000. `npm install` is needed once. The exporter takes abo
 | Page | Shows | Data |
 | :--- | :--- | :--- |
 | `/` | Planting status of 119 regencies, ranking, detail panel, WhatsApp text and PNG card | CHIRPS v3 and the 6-hourly Himawari scenes |
-| `/replay` | The newest Himawari picture, and past storms every 10 minutes | The newest picture comes straight from NASA GIBS, about 40 minutes after it is taken. Events listed under `web.replays`; an event appears once half of its scenes are on disk |
+| `/replay` | The newest Himawari picture, and past storms every 10 minutes | The newest picture comes straight from NASA GIBS, about 50 minutes after it is taken. Events listed under `web.replays`; an event appears once half of its scenes are on disk |
 | `/validation` | Antenna image against Himawari-9 | `web/public/data/crossval/snapshots.json`, empty until the first capture |
 
 Planting status, from rain per dekad since 1 October:
@@ -174,7 +174,7 @@ Planting status, from rain per dekad since 1 October:
 | :--- | :--- | :--- |
 | Newest picture on `/replay` | Checked every 5 minutes, in the browser | NASA GIBS, needs no workflow |
 | Cloud layer and extreme cloud counts | Every 6 hours | Himawari archive of NOAA |
-| Rain and planting status | Checked every 6 hours; changes when CHIRPS completes a dekad | CHIRPS v3, from the [copy on AWS](https://registry.opendata.aws/dynamical-ucsb-chc-chirps/) by dynamical.org (`--source aws`), because the CHIRPS server does not answer GitHub |
+| Rain and planting status | Checked every 6 hours; changes when CHIRPS completes a dekad | CHIRPS v3, from the [copy on AWS](https://registry.opendata.aws/dynamical-ucsb-chc-chirps/) by dynamical.org (`--source aws`), because the CHIRPS server does not always answer GitHub and is updated later |
 
 - Start it by hand: GitHub, **Actions**, **Update site data**, **Run workflow**. The first run fetches 30 days of scenes (about 1.8 GB, on GitHub's side).
 - Run `git pull` before you push, because the workflow commits to `main`.

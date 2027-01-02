@@ -51,7 +51,7 @@ jobs:
           find data/processed/himawari_nc -name '*.nc' -mtime +32 -delete
 
       # The seasons are `season` and `compare_seasons` in config/pipeline.yaml.
-      # Read from AWS, because the CHIRPS server does not answer GitHub's machines.
+      # Read from AWS, because the CHIRPS server does not always answer GitHub and is updated later.
       - name: Fetch new CHIRPS rain
         id: rain
         continue-on-error: true

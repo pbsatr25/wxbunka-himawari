@@ -9,7 +9,7 @@ only the part around Java is transferred. One NetCDF file is written per month t
 data/processed/rainfall/chirps/. Final data are used where published and
 preliminary data elsewhere; the `preliminary` variable marks those days. Months
 that are incomplete or still preliminary are refreshed on the next run. With
-`--source aws` the same data come from a copy on AWS, which GitHub can reach.
+`--source aws` the same data come from a copy on AWS, which the scheduled update uses.
 
 GSMaPAdapter reads JAXA's hourly GSMaP files for the extreme-rain cases.
 """

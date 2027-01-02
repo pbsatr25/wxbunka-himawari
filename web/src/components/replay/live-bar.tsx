@@ -23,7 +23,7 @@ export function LiveBar({ picture, failed, onCheck, className }: { picture: Live
           <p className="min-w-0 flex-1 text-caption text-on-dark-muted max-lg:basis-full">
             {failed
               ? "The last check failed, so this may not be the newest picture."
-              : "Himawari takes a picture every 10 minutes, and it reaches this map about 40 minutes later. The page checks for a new one every 5 minutes."}
+              : "Himawari takes a picture every 10 minutes, and it reaches this map about 50 minutes later. The page checks for a new one every 5 minutes."}
             {" "}Imagery: NASA GIBS, part of ESDIS.
           </p>
         </>
