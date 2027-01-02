@@ -176,6 +176,30 @@ validation:
   min_overlap_fraction: 0.05      # of the Java grid
   structure_window_px: 7
 
+# ------------------------------------------------------------------- Website
+web:
+  season: 2026
+  wet_dekad_mm: 50          # BMKG onset: three dekads in a row at 50 mm or more
+  onset_dekads: 3
+  window_dekads: 6          # dekads shown in the chart and the rain front strip
+  # No 30-year normal is on disk yet, so the neutral season stands in for it.
+  normal_season: 2024
+  compare_seasons: [2015, 2023, 2024]
+  extreme_cloud_days: 30
+  # An event is a 6-hourly scene with extreme cloud over at least this share
+  # of the regency.
+  extreme_cloud_min_fraction: 0.1
+  strip_step_deg: 0.2
+  simplify_deg: 0.002       # keeps the map file under 800 kB
+  # Replays are exported when at least half of their 10-minute scenes are on disk.
+  replays:
+    - id: java-20261219
+      title: "Java-wide storms"
+      date_label: "19 December 2026"
+      fact: "No rain report yet"
+      start_utc: "2026-12-19T09:00"
+      end_utc: "2026-12-19T15:00"
+
 # ----------------------------------------------------------------------- Paths
 paths:
   temp: data/temp

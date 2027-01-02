@@ -119,15 +119,42 @@ python -m src.gis.zonal_stats --name cloud_6h_202612 data/processed/himawari_mon
 
 Writes a table (Parquet and CSV) and a GeoJSON for the WebGIS to `data/processed/zonal/`.
 
-### 6. Web page
+### 6. TaniJawa Watch, the web app
 
-Open `web/index.html` in a browser; it needs internet for the map library and the font. To show other months, make the two tables with `zonal_stats`, then:
+Make the data files, then start the site:
 
 ```powershell
-python -m src.viz.web_data --rain rain_202611 --cloud cloud_6h_202612
+python -m src.viz.export_web_data
 ```
 
-This rewrites `web/data.js`; the texts on the page follow the months. Each table must cover one month.
+```powershell
+npm install --prefix web
+```
+
+```powershell
+npm run dev --prefix web
+```
+
+Open http://localhost:3000. `npm install` is needed once. The exporter takes about 30 seconds, downloads nothing, and rewrites `web/public/data/`; its settings are in the `web` section of `config/pipeline.yaml`. On Vercel, set the Root Directory to `web`.
+
+| Page | Shows | Data |
+| :--- | :--- | :--- |
+| `/` | Planting status of 119 regencies, ranking, detail panel, WhatsApp text and PNG card | CHIRPS v3 and the 6-hourly Himawari scenes |
+| `/replay` | Cloud tops every 10 minutes | Events listed under `web.replays`; an event appears once half of its scenes are on disk |
+| `/validation` | Antenna image against Himawari-9 | `web/public/data/crossval/snapshots.json`, empty until the first capture |
+
+Planting status, from rain per dekad since 1 October:
+
+| Status | Rule |
+| :--- | :--- |
+| Ready to plant | Three dekads in a row reached 50 mm (BMKG onset) |
+| False start risk | A wet dekad was followed by a dry one, and the onset is not confirmed |
+| Transition caution | One or two wet dekads in a row so far |
+| Delay planting | No wet dekad yet |
+
+Known gaps: rain is a mean over the whole regency, because the cropland mask is not built yet; "normal" is the neutral 2024/25 season, not a 30-year mean. The site says both. Once the mask exists, change `rain_basis` in the exporter to `cropland` and the wording follows.
+
+Checks: `npm test --prefix web`, `npm run typecheck --prefix web` and `npm run build --prefix web`.
 
 ### 7. Receiving kit (Week 3)
 

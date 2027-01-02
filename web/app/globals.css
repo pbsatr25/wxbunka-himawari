@@ -1,0 +1,134 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+/* Values and names come from the Figma variables. Change them there first. */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-frame: #131313;
+  --color-frame-raised: #2e2b2c;
+  --color-frame-hover: #4c4c4c;
+  --color-map-dark: #1f1f1f;
+  --color-sheet: #fefefe;
+  --color-card: #f5f5f5;
+  --color-card-hover: #ebebeb;
+  --color-land-context: #dcdcdc;
+
+  --color-ink: #131313;
+  --color-muted: #5c5c5c;
+  --color-on-dark: #fefefe;
+  --color-on-dark-muted: #b3b3b3;
+  --color-accent: #ffd352;
+  --color-accent-hover: #febb39;
+  --color-accent-pressed: #f2a81d;
+  --color-line: #ebebeb;
+  --color-line-control: #d4d4d4;
+  --color-focus: #ff8b1a;
+
+  --color-wet: #ff8b1a;
+  --color-dry: #ffd352;
+  --color-baseline: #b3b3b3;
+  --color-no-data: #d4d4d4;
+  --color-seq-1: #fff0c7;
+  --color-seq-2: #ffd352;
+  --color-seq-3: #ff8b1a;
+  --color-seq-4: #c25a00;
+  --color-seq-5: #6b2e00;
+
+  --color-delay: #dc2626;
+  --color-delay-tint: #fee2e2;
+  --color-delay-text: #991b1b;
+  --color-false-start: #ea580c;
+  --color-false-start-tint: #ffedd5;
+  --color-false-start-text: #9a3412;
+  --color-transition: #eab308;
+  --color-transition-tint: #fef9c3;
+  --color-transition-text: #854d0e;
+  --color-ready: #16a34a;
+  --color-ready-tint: #dcfce7;
+  --color-ready-text: #166534;
+
+  --color-ir-240: #22d3ee;
+  --color-ir-224: #facc15;
+  --color-ir-216: #f97316;
+  --color-ir-208: #ef4444;
+  --color-ir-205: #a855f7;
+
+  --font-sans: var(--font-urbanist), "Segoe UI", sans-serif;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+
+  --text-page: 26px;
+  --text-page--line-height: 32px;
+  --text-page--letter-spacing: -0.01em;
+  --text-section: 18px;
+  --text-section--line-height: 24px;
+  --text-section--letter-spacing: -0.005em;
+  --text-title: 16px;
+  --text-title--line-height: 22px;
+  --text-figure: 30px;
+  --text-figure--line-height: 34px;
+  --text-figure--letter-spacing: -0.01em;
+  --text-figure-md: 20px;
+  --text-figure-md--line-height: 24px;
+  --text-figure-md--letter-spacing: -0.005em;
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-label: 14px;
+  --text-label--line-height: 20px;
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+  --text-micro: 12px;
+  --text-micro--line-height: 16px;
+  --text-field-status: 46px;
+  --text-field-status--line-height: 48px;
+  --text-field-status--letter-spacing: -0.01em;
+  --text-field: 22px;
+  --text-field--line-height: 30px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --shadow-floating: 0 8px 24px -4px #1212121f;
+
+  --breakpoint-sm: 480px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1280px;
+  --breakpoint-xl: 1600px;
+}
+
+@layer base {
+  html { color-scheme: light; background: var(--color-frame); }
+  body { font-family: var(--font-sans); font-weight: 500; color: var(--color-ink); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  button, [role="switch"], [role="option"] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  ::selection { background: var(--color-accent); color: var(--color-ink); }
+}
+
+/* Buttons smaller than 44 px get a larger area to tap. */
+@utility hit {
+  position: relative;
+  &::after { content: ""; position: absolute; inset: 50% 0 auto; height: max(100%, 44px); min-width: 100%; transform: translateY(-50%); }
+}
+
+.overflow-y-auto { scrollbar-width: thin; scrollbar-color: var(--color-line-control) transparent; }
+
+.maplibregl-map { font: inherit; }
+.maplibregl-ctrl-attrib { font-size: 11px; }
+.maplibregl-popup-content { background: none; padding: 0; box-shadow: none; }
+.maplibregl-popup-tip { display: none; }
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(12px); } }
+@keyframes pulse-soft { 50% { opacity: 0.55; } }
+.animate-fade-in { animation: fade-in 160ms ease-out; }
+.animate-slide-in { animation: slide-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.animate-pulse-soft { animation: pulse-soft 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
