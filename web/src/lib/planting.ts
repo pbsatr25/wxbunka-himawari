@@ -4,6 +4,7 @@ export type PlantingStatus = "delay_planting" | "false_start" | "transition_caut
 export type Lang = "id" | "en";
 export type Season = "2015_16" | "2023_24" | "2024_25";
 export type LayerId = "status" | "onset" | "rain";
+export type Area = "farm" | "all";
 
 export interface DekadRain {
   dekad: string;
@@ -107,6 +108,12 @@ export function matchesSearch(regency: Regency, query: string): boolean {
 
 export const displayName = (regency: Pick<Regency, "name">) => (/^(Kota|Kepulauan)\b/.test(regency.name) ? regency.name : `Kab. ${regency.name}`);
 
+/** Every kabupaten on Java has more cropland than this, and nearly every city has less. */
+export const FARM_MIN_KM2 = 40;
+
+/** Counted under "Farming areas". The class is all annual crops, so this does not mean paddy. */
+export const isFarmArea = ({ cropland_area_km2 }: Pick<Regency, "cropland_area_km2">) => cropland_area_km2 === null || cropland_area_km2 >= FARM_MIN_KM2;
+
 export function countByStatus(regencies: Regency[]): Record<PlantingStatus, number> {
   const counts = { delay_planting: 0, false_start: 0, transition_caution: 0, ready_to_plant: 0 };
   for (const { planting_status } of regencies) if (planting_status) counts[planting_status] += 1;
@@ -116,11 +123,11 @@ export function countByStatus(regencies: Regency[]): Record<PlantingStatus, numb
 const listWords = (words: string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
 /** One sentence on where planting can start, written from the data. */
-export function headline(all: Regency[], short = false): string {
+export function headline(all: Regency[], short = false, noun = "regencies"): string {
   const regencies = all.filter((item) => item.planting_status);
   const ready = regencies.filter((item) => item.planting_status === "ready_to_plant");
   if (!ready.length) return "No regency is ready to plant yet. Keep the seed dry until the rain has settled.";
-  const first = `${ready.length} of ${regencies.length} regencies ${ready.length === 1 ? "is" : "are"} ready to plant`;
+  const first = `${ready.length} of ${regencies.length} ${noun} ${ready.length === 1 ? "is" : "are"} ready to plant`;
   if (short) return `${first}.`;
   const provinces = [...new Set(regencies.map((item) => item.province))];
   const count = (province: string) => ready.filter((item) => item.province === province).length;

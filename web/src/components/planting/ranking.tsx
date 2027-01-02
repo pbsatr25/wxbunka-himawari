@@ -6,8 +6,9 @@ import { useEffect, useRef } from "react";
 import { StatusMark, statusLabel } from "@/components/status";
 import { Button, IconButton } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/cn";
-import { delayText, displayName, signed, STATUS_LABEL, STATUS_ORDER, type PlantingStatus, type Regency } from "@/lib/planting";
+import { delayText, displayName, FARM_MIN_KM2, signed, STATUS_LABEL, STATUS_ORDER, type Area, type PlantingStatus, type Regency } from "@/lib/planting";
 
 export function RankingSkeleton() {
   return (
@@ -23,6 +24,8 @@ export function RankingSkeleton() {
   );
 }
 
+const AREAS: { value: Area; label: string }[] = [{ value: "farm", label: "Farming areas" }, { value: "all", label: "All Java" }];
+
 export function LoadFailed({ season, onRetry }: { season: string; onRetry: () => void }) {
   return (
     <div role="alert" className="flex flex-col items-start gap-2 rounded-lg bg-card p-5">
@@ -33,8 +36,8 @@ export function LoadFailed({ season, onRetry }: { season: string; onRetry: () =>
   );
 }
 
-export function Ranking({ regencies, matches, counts, query, statuses, normalLabel, returnTo, onQuery, onStatuses, onPick, onFocusRow }: {
-  /** Every regency, worst first; the rank stays the same while filtering. */
+export function Ranking({ regencies, matches, counts, query, statuses, normalLabel, returnTo, area, leftOut, onArea, onQuery, onStatuses, onPick, onFocusRow }: {
+  /** Every counted regency, worst first; the rank stays the same while filtering. */
   regencies: Regency[];
   matches: Set<string>;
   counts: Record<PlantingStatus, number>;
@@ -43,6 +46,10 @@ export function Ranking({ regencies, matches, counts, query, statuses, normalLab
   normalLabel: string;
   /** Regency whose row takes the focus, after its panel has closed. */
   returnTo: string | null;
+  area: Area;
+  /** Regencies that match the search but are not farming areas. */
+  leftOut: Regency[];
+  onArea: (area: Area) => void;
   onQuery: (query: string) => void;
   onStatuses: (statuses: PlantingStatus[]) => void;
   onPick: (id: string) => void;
@@ -68,6 +75,8 @@ export function Ranking({ regencies, matches, counts, query, statuses, normalLab
         <h2 id="ranking-title" className="text-section font-bold">Regencies by risk</h2>
         <p aria-live="polite" className="text-label text-muted">{shown.length === regencies.length ? `${regencies.length} regencies` : `${shown.length} of ${regencies.length}`}</p>
       </div>
+
+      <Segmented label="Areas to rank and count" value={area} options={AREAS} onChange={onArea} className="bg-card!" />
 
       <div className="relative max-lg:order-none max-md:order-1">
         <Icon of={Search} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
@@ -129,13 +138,25 @@ export function Ranking({ regencies, matches, counts, query, statuses, normalLab
                 </button>
               </li>
             ))}
+            {leftOut.length > 0 && (
+              <li className="flex items-center justify-between gap-3 px-2 py-3 text-caption text-muted">
+                {leftOut.length} more {leftOut.length === 1 ? "match has" : "matches have"} under {FARM_MIN_KM2} km² of cropland.
+                <Button onClick={() => onArea("all")} className="shrink-0">Show</Button>
+              </li>
+            )}
           </ol>
+        </div>
+      ) : leftOut.length ? (
+        <div className="flex flex-col items-start gap-2 rounded-lg bg-card p-5 max-md:order-2">
+          <p className="text-title font-bold">Not among the farming areas</p>
+          <p className="text-label text-muted">{leftOut.length === 1 ? `${displayName(leftOut[0])} has` : `${leftOut.length} matches have`} under {FARM_MIN_KM2} km² of cropland.</p>
+          <Button onClick={() => onArea("all")} className="mt-2">Search all Java</Button>
         </div>
       ) : (
         <div className="flex flex-col items-start gap-2 rounded-lg bg-card p-5 max-md:order-2">
           <p className="text-title font-bold">{query ? `No regency called “${query.trim()}”` : "No regency has this status"}</p>
           <p className="text-label text-muted">
-            {/\bsolo\b/i.test(query) ? "Surakarta is the official name. Try that, or clear the search to see all 119." : statuses.length ? "A status filter is on. Clear the filters to see all 119." : "Check the spelling, or clear the search to see all 119."}
+            {/\bsolo\b/i.test(query) ? `Surakarta is the official name. Try that, or clear the search to see all ${regencies.length}.` : statuses.length ? `A status filter is on. Clear the filters to see all ${regencies.length}.` : `Check the spelling, or clear the search to see all ${regencies.length}.`}
           </p>
           <Button onClick={reset} className="mt-2">{statuses.length ? "Clear filters" : "Clear search"}</Button>
         </div>

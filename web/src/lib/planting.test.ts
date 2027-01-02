@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  advice, byRisk, countByStatus, dekadRange, dekadShort, delayText, displayName, fieldMessage, headline, matchesSearch, nextDekad, onsetBoxes, rainClass, whatsappText,
+  advice, byRisk, countByStatus, dekadRange, dekadShort, delayText, displayName, fieldMessage, headline, isFarmArea, matchesSearch, nextDekad, onsetBoxes, rainClass, whatsappText,
   type Regency,
 } from "./planting.ts";
 
@@ -49,6 +49,11 @@ test("search ignores the kind of regency", () => {
   assert.ok(matchesSearch(city, "yogya") && matchesSearch(city, "kota yogyakarta") && matchesSearch(kab, "yogyakarta"));
   assert.ok(!matchesSearch(kab, "kota sleman") && !matchesSearch(kab, "solo"));
   assert.equal(displayName({ name: "Kepulauan Seribu" }), "Kepulauan Seribu");
+});
+
+test("farming areas leave out the cities with little cropland", () => {
+  assert.deepEqual([0.03, 26, 39.9, 40, 48, null].map((cropland_area_km2) => isFarmArea({ cropland_area_km2 })), [false, false, false, true, true, true]);
+  assert.equal(headline([regency({ planting_status: "ready_to_plant" })], true, "farming regencies"), "1 of 1 farming regencies is ready to plant.");
 });
 
 test("ranking, classes and the sentence", () => {

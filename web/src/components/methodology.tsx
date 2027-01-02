@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { StatusMark, statusLabel } from "@/components/status";
 import { IconButton } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { dateTimeWib, seasonLabel, STATUS_ORDER, type PlantingStatus } from "@/lib/planting";
+import { dateTimeWib, FARM_MIN_KM2, seasonLabel, STATUS_ORDER, type PlantingStatus } from "@/lib/planting";
 import { useSiteData } from "@/lib/data";
 
 type Section = "status" | "data";
@@ -68,6 +68,11 @@ function DialogBody({ dataRef }: { dataRef: React.RefObject<HTMLHeadingElement |
           <p className="mt-4 text-label text-muted">
             <b className="text-ink">Rain compared</b> is the total since 1 October against the same dekads of {seasonLabel(meta?.normal_season ?? "2024_25")}, a neutral El Niño season. It is not a 30-year normal.
           </p>
+          {masked && (
+            <p className="mt-2 text-label text-muted">
+              <b className="text-ink">Farming areas</b> are the regencies and cities with at least {FARM_MIN_KM2} km² of cropland. Choose All Java to rank and count the others too.
+            </p>
+          )}
           <p className="mt-2 text-label text-muted">
             <b className="text-ink">Extreme cloud</b> is a 6-hourly scene where at least {Math.round((meta?.clouds.min_fraction ?? 0.1) * 100)}% of the regency lies under cloud tops colder than 220 K, with a B13 to B15 difference under 2 K to leave out thin cirrus.
           </p>

@@ -15,7 +15,7 @@ import { SwitchField } from "@/components/ui/switch";
 import { cn } from "@/lib/cn";
 import type { Meta, RainFront } from "@/lib/data";
 import { corners, type RegencyShapes } from "@/lib/geo";
-import { countByStatus, dateTimeWib, DELAY_CLASSES, delayClass, delayText, displayName, RAIN_CLASSES, rainClass, signed, STATUS_LABEL, STATUS_ORDER, type LayerId, type Regency } from "@/lib/planting";
+import { countByStatus, dateTimeWib, DELAY_CLASSES, delayClass, delayText, displayName, FARM_MIN_KM2, RAIN_CLASSES, rainClass, signed, STATUS_LABEL, STATUS_ORDER, type LayerId, type Regency } from "@/lib/planting";
 import { useLayer } from "@/lib/url-state";
 import type { Viewport } from "@/lib/use-viewport";
 
@@ -89,8 +89,10 @@ function CloudLegend({ meta, className }: { meta: Meta; className?: string }) {
 /** Regency under the pointer, or the one in focus in the list. */
 export interface Highlight { id: string; at: [lng: number, lat: number] }
 
-export function PlantingMap({ regencies, shapes, meta, front, visible, selected, highlight, viewport, onHighlight, onPick }: {
+export function PlantingMap({ regencies, counted, shapes, meta, front, visible, selected, highlight, viewport, onHighlight, onPick }: {
   regencies: Regency[];
+  /** The regencies that get a colour and a place in the legend; the others stay grey. */
+  counted: Regency[];
   shapes: RegencyShapes | null;
   meta: Meta;
   front: RainFront | null;
@@ -109,19 +111,22 @@ export function PlantingMap({ regencies, shapes, meta, front, visible, selected,
   const byId = useMemo(() => new Map(regencies.map((item) => [item.regency_id, item])), [regencies]);
 
   const fill = useMemo(
-    () => ["match", ["get", "regency_id"], ...regencies.flatMap((item) => [item.regency_id, colourOf(item, layer)]), NO_DATA] as unknown as ExpressionSpecification,
-    [regencies, layer],
+    () => ["match", ["get", "regency_id"], ...counted.flatMap((item) => [item.regency_id, colourOf(item, layer)]), NO_DATA] as unknown as ExpressionSpecification,
+    [counted, layer],
   );
   const opacity = useMemo(
-    () => (visible.size === regencies.length || !visible.size ? 1 : ["case", ["in", ["get", "regency_id"], ["literal", [...visible]]], 1, 0.18]) as number | ExpressionSpecification,
-    [visible, regencies.length],
+    () => (visible.size === counted.length || !visible.size ? 1 : ["case", ["in", ["get", "regency_id"], ["literal", [...visible]]], 1, 0.18]) as number | ExpressionSpecification,
+    [visible, counted.length],
   );
   const falseStart = useMemo(
-    () => ["in", ["get", "regency_id"], ["literal", layer === "status" ? regencies.filter((item) => item.planting_status === "false_start").map((item) => item.regency_id) : []]] as ExpressionSpecification,
-    [regencies, layer],
+    () => ["in", ["get", "regency_id"], ["literal", layer === "status" ? counted.filter((item) => item.planting_status === "false_start").map((item) => item.regency_id) : []]] as ExpressionSpecification,
+    [counted, layer],
   );
-  const legend = legendItems(regencies, layer);
+  const legend = legendItems(counted, layer);
+  const greyed = regencies.length - counted.length;
+  if (greyed) legend.push({ label: `Under ${FARM_MIN_KM2} km² of cropland`, short: `Under ${FARM_MIN_KM2} km² of cropland`, swatch: NO_DATA, count: layer === "status" ? greyed : undefined });
   const hovered = highlight && byId.get(highlight.id);
+  const hoveredCounts = hovered && counted.includes(hovered);
 
   const tabs = <Segmented label="Map layer" value={layer} options={LAYERS} onChange={(value) => void setLayer(value)} className="max-md:bg-card" />;
 
@@ -165,8 +170,9 @@ export function PlantingMap({ regencies, shapes, meta, front, visible, selected,
               <Popup longitude={highlight.at[0]} latitude={highlight.at[1]} closeButton={false} closeOnClick={false} offset={14} maxWidth="none" style={{ pointerEvents: "none" }}>
                 <div className="rounded-md bg-frame p-3 text-left text-on-dark shadow-floating">
                   <p className="text-label font-bold">{displayName(hovered)}</p>
-                  <p className="text-caption text-accent">{statusLabel(hovered.planting_status)}</p>
-                  {hovered.planting_status && (
+                  <p className="text-caption text-accent">{hoveredCounts ? statusLabel(hovered.planting_status) : "Not a farming area"}</p>
+                  {!hoveredCounts && <p className="text-caption text-on-dark-muted">{hovered.cropland_area_km2} km² of cropland</p>}
+                  {hoveredCounts && hovered.planting_status && (
                     <p className="text-caption text-on-dark-muted">Rain {signed(hovered.rainfall_anomaly_pct ?? 0, 1)}%, {hovered.onset_delay_dekads === null ? "onset date unknown" : `onset ${delayText(hovered.onset_delay_dekads).toLowerCase()}`}</p>
                   )}
                 </div>

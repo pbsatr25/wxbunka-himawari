@@ -193,6 +193,7 @@ It reads about 95 MB once, keeps the map in `data/geo/worldcover/`, and writes `
 
 - The class is every annual crop: paddy, but also maize and vegetables. Do not quote the areas as paddy area.
 - Regencies with under 1 km² of cropland (`web.min_cropland_km2`) get no planting status.
+- The site opens on "Farming areas": the 86 regencies with at least 40 km² of cropland (`FARM_MIN_KM2` in `web/src/lib/planting.ts`). "All Java" (`?area=all`) ranks and counts all 119.
 - Extreme cloud counts and the rain front strip still cover all land.
 
 Known gap: "normal" is the neutral 2024/25 season, not a 30-year mean. The site says so.
