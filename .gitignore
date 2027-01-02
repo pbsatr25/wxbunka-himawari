@@ -3,6 +3,10 @@
 pipeline/data/**
 !pipeline/data/**/
 !pipeline/data/**/.gitkeep
+# Small inputs the scheduled update needs (.github/workflows/update-dekad-data.yml)
+!pipeline/data/geo/java_weights_*.parquet
+!pipeline/data/geo/java_admin_web.geojson
+!pipeline/data/processed/climate/*.csv
 
 # Raw satellite files, wherever they end up
 *.DAT

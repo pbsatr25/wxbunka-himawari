@@ -28,6 +28,7 @@ function DialogBody({ dataRef }: { dataRef: React.RefObject<HTMLHeadingElement |
   const sources: [string, string, string][] = [
     [`CHIRPS v${meta?.chirps_version ?? "3.0"}`, "Onset, rain compared", meta ? `${meta.chirps_data_status === "preliminary" ? "Preliminary" : "Final"}, to ${day(meta.chirps_last_day)}` : ""],
     ["Himawari-9 AHI", "Extreme cloud, replay", "Every 6 hours, replay every 10 min"],
+    ["NASA GIBS, Himawari-9", "Newest picture on the replay page", "Every 10 min, about 40 min late"],
     ["ESA WorldCover, 10 m", "Cropland mask", masked ? "Fixed" : "Not applied yet"],
     ["Meteor-M2-3 and M2-4", "Antenna validation", "Planned January to February 2027"],
     ["BPS boundaries", "Regencies", "From OCHA, CC BY-IGO"],

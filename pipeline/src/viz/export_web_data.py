@@ -277,6 +277,17 @@ def write_json(content: Any, path: Path) -> None:
     log.info("%s: %.0f kB", path.name, path.stat().st_size / 1e3)
 
 
+def read_json(path: Path, default: Any) -> Any:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+
+
+def export_replays(config: dict[str, Any], folder: Path) -> list[dict[str, Any]]:
+    """Every configured replay; one whose scenes are not on this computer stays as it was published."""
+    published = {replay["id"]: replay for replay in read_json(folder / "index.json", [])}
+    replays = [export_replay(event, config, folder) or published.get(event["id"]) for event in config["web"]["replays"]]
+    return [replay for replay in replays if replay]
+
+
 def run(config: dict[str, Any], target: Path) -> None:
     settings = config["web"]
     season = season_name(settings["season"])
@@ -301,7 +312,7 @@ def run(config: dict[str, Any], target: Path) -> None:
     save_webp(feather(picture), target / "clouds" / "latest.webp")
 
     aoi = config["aoi"]
-    write_json({
+    meta = {
         "last_updated_utc": f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "active_season": season, "active_dekad": active,
         "chirps_data_status": "preliminary" if preliminary else "final", "chirps_version": config["rainfall"]["chirps"]["version"],
         "chirps_last_day": str(daily["time"].values[-1])[:10],
@@ -317,8 +328,14 @@ def run(config: dict[str, Any], target: Path) -> None:
             "min_fraction": settings["extreme_cloud_min_fraction"],
         },
         "image_bounds": [aoi["lon_min"], aoi["lat_min"], aoi["lon_max"], aoi["lat_max"]],
-    }, target / "meta.json")
-    write_json(records, target / "seasons" / f"regencies_{season}.json")
+    }
+    # Same figures as before: keep the old time, so a run without new data changes no file.
+    published = read_json(target / "meta.json", {})
+    table_path = target / "seasons" / f"regencies_{season}.json"
+    if records == read_json(table_path, None) and {**published, "last_updated_utc": meta["last_updated_utc"]} == meta:
+        meta["last_updated_utc"] = published["last_updated_utc"]
+    write_json(meta, target / "meta.json")
+    write_json(records, table_path)
     write_json(rain_front(config, dekads), target / "seasons" / f"summary_{season}.json")
 
     shapes = shapes.assign(province=shapes["regency_id"].str[:2].astype(int).map(PROVINCES)).rename(columns={"regency": "name"})
@@ -334,8 +351,7 @@ def run(config: dict[str, Any], target: Path) -> None:
     (target / "exports").mkdir(parents=True, exist_ok=True)
     pd.concat([table.drop(columns="dekad_history"), history], axis=1).to_csv(target / "exports" / "tanijawa_regencies_latest.csv", index=False)
 
-    replays = [replay for event in settings["replays"] if (replay := export_replay(event, config, target / "events"))]
-    write_json(replays, target / "events" / "index.json")
+    write_json(export_replays(config, target / "events"), target / "events" / "index.json")
     snapshots = target / "crossval" / "snapshots.json"
     if not snapshots.exists():  # filled in by hand after the first antenna capture
         write_json([], snapshots)

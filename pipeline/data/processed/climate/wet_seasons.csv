@@ -1,0 +1,13 @@
+start_year,season,oni_basis,oni_peak,enso,roni_peak,enso_by_roni,dmi_son,iod,provisional,notes,role
+2015,2015/16,OND-JFM,2.59,Strong El Nino,2.25,Strong El Nino,0.39,Neutral,False,IOD borderline,El Nino reference
+2016,2016/17,OND-JFM,-0.49,Neutral,-0.96,La Nina,-0.48,Negative,False,ONI threshold met for < 5 seasons,
+2017,2017/18,OND-JFM,-0.76,La Nina,-1.14,La Nina,0.12,Neutral,False,,
+2018,2018/19,OND-JFM,1.05,Moderate El Nino,0.82,Weak El Nino,0.55,Positive,False,,
+2019,2019/20,OND-JFM,0.75,Weak El Nino,0.29,Neutral,0.98,Positive,False,,
+2020,2020/21,OND-JFM,-1.11,La Nina,-1.46,La Nina,-0.01,Neutral,False,,
+2021,2021/22,OND-JFM,-0.91,La Nina,-1.24,La Nina,0.01,Neutral,False,,
+2022,2022/23,OND-JFM,-0.82,La Nina,-1.05,La Nina,-0.48,Negative,False,,
+2023,2023/24,OND-JFM,1.99,Strong El Nino,1.42,Moderate El Nino,0.95,Positive,False,,El Nino reference
+2024,2024/25,OND-JFM,-0.46,Neutral,-1.1,La Nina,-0.21,Neutral,False,ONI threshold met for < 5 seasons,Neutral baseline
+2025,2025/26,OND-JFM,-0.61,Neutral,-1.04,La Nina,-0.44,Negative,False,ONI threshold met for < 5 seasons; IOD borderline,
+2026,2026/27,to SON,2.73,Strong El Nino,2.15,Strong El Nino,0.92,Positive,True,ENSO provisional; IOD provisional,Study

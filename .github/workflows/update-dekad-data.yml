@@ -1,0 +1,86 @@
+# Refreshes web/public/data and commits it; Vercel then rebuilds the site.
+#   Clouds: every 6 hours, from NOAA's Himawari archive.
+#   Rain:   once a day, from CHIRPS. Planting statuses change when a dekad is complete.
+# The newest picture on the replay page does not need this: browsers load it from NASA.
+name: Update site data
+
+on:
+  schedule: # UTC; GitHub may start a run some minutes late
+    - cron: "40 0,6,12 * * *"
+    - cron: "40 18 * * *" # the daily run that also checks the rain
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-site-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90 # the first run fetches 30 days of scenes, about 1.8 GB
+    defaults:
+      run:
+        shell: bash -el {0}
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-file: pipeline/environment.yml
+          cache-environment: true
+
+      # If the cache is lost, the next run downloads everything again.
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: |
+            pipeline/data/processed/himawari_nc
+            pipeline/data/processed/rainfall
+            pipeline/data/metadata
+          key: site-data-${{ github.run_id }}
+          restore-keys: site-data-
+
+      # One scene that fails must not hold back the rest; the next run tries it again.
+      - name: Fetch new Himawari scenes
+        continue-on-error: true
+        run: |
+          python -m src.ingest.himawari_pipeline --mode macro \
+            --start "$(date -u -d '30 days ago' +%F)" --end "$(date -u +%FT%H:%M)"
+          find data/processed/himawari_nc -name '*.nc' -mtime +32 -delete
+
+      # The seasons are `season` and `compare_seasons` in config/pipeline.yaml.
+      - name: Fetch new CHIRPS rain
+        if: github.event.schedule != '40 0,6,12 * * *' || steps.cache.outputs.cache-matched-key == ''
+        run: python -m src.ingest.rainfall_pipeline --season 2026 --season 2024 --season 2023 --season 2015
+
+      # The repository holds the last indices, used when NOAA does not answer.
+      - name: Refresh the climate indices
+        if: github.event.schedule != '40 0,6,12 * * *'
+        continue-on-error: true
+        run: python -m src.climate.enso_validator
+
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: |
+            pipeline/data/processed/himawari_nc
+            pipeline/data/processed/rainfall
+            pipeline/data/metadata
+          key: site-data-${{ github.run_id }}
+
+      - name: Write the files of the site
+        run: python -m src.viz.export_web_data
+
+      - name: Commit what changed
+        working-directory: .
+        run: |
+          git add web/public/data pipeline/data/processed/climate
+          if git diff --cached --quiet; then echo "No new data"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update site data"
+          git pull --rebase -X theirs
+          git push

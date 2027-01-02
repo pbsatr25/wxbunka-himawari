@@ -1,12 +1,16 @@
 """Offline tests for the data files of the site."""
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import pandas as pd
 
 from src.viz.export_web_data import (
-    cloud_image, dekad_days, dekad_label, dekad_totals, mercator_rows, onset_index, outline_image, planting, regency_records, season_dekads, season_name,
+    cloud_image, export_replays, dekad_days, dekad_label, dekad_totals, mercator_rows, onset_index, outline_image, planting, regency_records, season_dekads, season_name,
 )
 
 SETTINGS = {"season": 2026, "normal_season": 2024, "window_dekads": 6, "wet_dekad_mm": 50, "onset_dekads": 3}
@@ -28,6 +32,15 @@ class DekadTests(unittest.TestCase):
         totals = dekad_totals(pd.DataFrame({3404: 2.0}, index=days), 2026).loc[3404]
         self.assertEqual(list(totals[:2]), [20, 20])
         self.assertTrue(totals[2:].isna().all())
+
+
+class ReplayTests(unittest.TestCase):
+    def test_published_replay_stays_without_its_scenes(self):
+        config = {"web": {"replays": [{"id": "old"}, {"id": "never-exported"}]}}
+        with tempfile.TemporaryDirectory() as folder, mock.patch("src.viz.export_web_data.export_replay", return_value=None):
+            self.assertEqual(export_replays(config, Path(folder)), [])
+            (Path(folder) / "index.json").write_text(json.dumps([{"id": "old", "frames": [1]}]), encoding="utf-8")
+            self.assertEqual(export_replays(config, Path(folder)), [{"id": "old", "frames": [1]}])
 
 
 class PlantingTests(unittest.TestCase):

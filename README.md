@@ -154,7 +154,7 @@ Open http://localhost:3000. `npm install` is needed once. The exporter takes abo
 | Page | Shows | Data |
 | :--- | :--- | :--- |
 | `/` | Planting status of 119 regencies, ranking, detail panel, WhatsApp text and PNG card | CHIRPS v3 and the 6-hourly Himawari scenes |
-| `/replay` | Cloud tops every 10 minutes | Events listed under `web.replays`; an event appears once half of its scenes are on disk |
+| `/replay` | The newest Himawari picture, and past storms every 10 minutes | The newest picture comes straight from NASA GIBS, about 40 minutes after it is taken. Events listed under `web.replays`; an event appears once half of its scenes are on disk |
 | `/validation` | Antenna image against Himawari-9 | `web/public/data/crossval/snapshots.json`, empty until the first capture |
 
 Planting status, from rain per dekad since 1 October:
@@ -165,6 +165,21 @@ Planting status, from rain per dekad since 1 October:
 | False start risk | A wet dekad was followed by a dry one, and the onset is not confirmed |
 | Transition caution | One or two wet dekads in a row so far |
 | Delay planting | No wet dekad yet |
+
+### Automatic updates
+
+`.github/workflows/update-dekad-data.yml` runs on GitHub, so no computer of the team has to be on. It writes `web/public/data/`, commits it as `github-actions[bot]`, and Vercel rebuilds the site.
+
+| Data | How often | Source |
+| :--- | :--- | :--- |
+| Newest picture on `/replay` | Checked every 5 minutes, in the browser | NASA GIBS, needs no workflow |
+| Cloud layer and extreme cloud counts | Every 6 hours | Himawari archive of NOAA |
+| Rain and planting status | Checked once a day; changes when CHIRPS completes a dekad | CHIRPS v3 |
+
+- Start it by hand: GitHub, **Actions**, **Update site data**, **Run workflow**. The first run fetches 30 days of scenes (about 1.8 GB, on GitHub's side).
+- Run `git pull` before you push, because the workflow commits to `main`.
+- Past storms are not updated by it. Fetch their scenes and run the exporter on a computer.
+- For a new season, change the years in the workflow together with the `web` section of `config/pipeline.yaml`.
 
 Known gaps: rain is a mean over the whole regency, because the cropland mask is not built yet; "normal" is the neutral 2024/25 season, not a 30-year mean. The site says both. Once the mask exists, change `rain_basis` in the exporter to `cropland` and the wording follows.
 
