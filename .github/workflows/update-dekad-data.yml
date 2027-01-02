@@ -74,7 +74,10 @@ jobs:
       - name: Write the files of the site
         run: python -m src.viz.export_web_data
 
+      # Plain bash here and below: in the login shell above, `exit 0` runs Ubuntu's
+      # ~/.bash_logout, which fails and turns the step red.
       - name: Commit what changed
+        shell: bash
         working-directory: .
         run: |
           git add web/public/data pipeline/data/processed/climate
@@ -88,6 +91,7 @@ jobs:
       # The site is updated with what did arrive; the red mark and e-mail say that something is missing.
       - name: Report a failed download
         if: steps.clouds.outcome == 'failure' || steps.rain.outcome == 'failure'
+        shell: bash
         run: |
           echo "::error::Clouds: ${{ steps.clouds.outcome }}, rain: ${{ steps.rain.outcome }}. See those steps above."
           exit 1
