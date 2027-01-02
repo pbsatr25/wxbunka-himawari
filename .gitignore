@@ -1,8 +1,8 @@
 # Data: keep the folder skeleton, never the contents.
 # To commit a small sample on purpose: git add -f <file>
-data/**
-!data/**/
-!data/**/.gitkeep
+pipeline/data/**
+!pipeline/data/**/
+!pipeline/data/**/.gitkeep
 
 # Raw satellite files, wherever they end up
 *.DAT

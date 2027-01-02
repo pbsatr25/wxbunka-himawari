@@ -7,7 +7,7 @@ from unittest import mock
 
 import requests
 
-from src.utils.config import REPO_ROOT, ConfigError, load_config, resolve_path
+from src.utils.config import PIPELINE_ROOT, ConfigError, load_config, resolve_path
 from src.utils.retry import DownloadError, fetch_text
 
 NO_WAIT = {"max_attempts": 3, "initial_wait_s": 0, "max_wait_s": 0}
@@ -29,7 +29,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_paths_are_absolute_and_unknown_names_fail(self):
         config = load_config()
-        self.assertEqual(resolve_path(config, "climate"), REPO_ROOT / "data/processed/climate")
+        self.assertEqual(resolve_path(config, "climate"), PIPELINE_ROOT / "data/processed/climate")
         self.assertRaises(ConfigError, resolve_path, config, "nope")
 
     def test_bad_config_files(self):

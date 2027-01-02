@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"lib/*.test.ts\""
+    "test": "node --test \"src/lib/*.test.ts\""
   },
   "dependencies": {
     "html-to-image": "^2.3.105",

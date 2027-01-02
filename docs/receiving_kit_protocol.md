@@ -69,6 +69,8 @@ Two files per capture, with the same name:
 
 ## 5. Compare with Himawari
 
+From the `pipeline` folder:
+
 ```powershell
 python -m src.validation.kit_crossval path/to/capture.tif path/to/capture.json
 ```

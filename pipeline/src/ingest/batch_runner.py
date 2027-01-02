@@ -30,7 +30,7 @@ import typer
 import yaml
 
 from src.ingest import himawari_pipeline as himawari
-from src.utils.config import DEFAULT_CONFIG, REPO_ROOT, ConfigError, load_config, resolve_path
+from src.utils.config import DEFAULT_CONFIG, PIPELINE_ROOT, ConfigError, load_config, resolve_path
 from src.utils.logger import setup_logging
 
 log = logging.getLogger(__name__)
@@ -107,7 +107,7 @@ def scene_sizes(catalog: pd.DataFrame, config: dict[str, Any]) -> dict[str, dict
         if rows.empty:
             continue
         sizes[layout]["download"] = float(rows["download_mb"].mean())
-        files = [REPO_ROOT / path for path in rows["output_path"]]
+        files = [PIPELINE_ROOT / path for path in rows["output_path"]]
         if kept := [path.stat().st_size / 1e6 for path in files if path.exists()]:
             sizes[layout]["output"] = sum(kept) / len(kept)
     return sizes
@@ -139,7 +139,7 @@ def print_plan(plan: pd.DataFrame, config: dict[str, Any]) -> None:
     table = pd.concat([plan, pd.DataFrame([{"group": "TOTAL", **total}])], ignore_index=True)
     counts = ["expected", "completed", "not_yet_available", "remaining"]
     table[counts] = table[counts].astype(int)
-    free = shutil.disk_usage(REPO_ROOT).free / 1e9
+    free = shutil.disk_usage(PIPELINE_ROOT).free / 1e9
     typer.echo("\n" + table.to_string(index=False, float_format=lambda value: f"{value:.2f}"))
     typer.echo(f"\nInternet traffic: about {total['download_gb']:.1f} GB. Kept on disk: about {total['disk_gb']:.1f} GB ({free:.0f} GB free).")
     typer.echo("Raw files are deleted scene by scene, so the traffic is never stored.")
@@ -230,7 +230,7 @@ def main(
     if not todo:
         typer.echo("Nothing to fetch.")
         return
-    free = shutil.disk_usage(REPO_ROOT).free / 1e9
+    free = shutil.disk_usage(PIPELINE_ROOT).free / 1e9
     if free - plan["disk_gb"].sum() < config["batch"]["min_free_disk_gb"]:
         log.error("Not enough disk space: %.1f GB free", free)
         raise typer.Exit(code=1)

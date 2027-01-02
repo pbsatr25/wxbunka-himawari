@@ -1,4 +1,4 @@
-"""Load config/pipeline.yaml and resolve paths against the repository root."""
+"""Load config/pipeline.yaml and resolve paths against the pipeline folder."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from typing import Any
 
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CONFIG = REPO_ROOT / "config" / "pipeline.yaml"
+PIPELINE_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG = PIPELINE_ROOT / "config" / "pipeline.yaml"
 REQUIRED_SECTIONS = ("aoi", "grid", "himawari", "qa", "output", "retry", "climate", "rainfall", "paths")
 
 
@@ -36,6 +36,6 @@ def load_config(path: Path | str = DEFAULT_CONFIG) -> dict[str, Any]:
 def resolve_path(config: dict[str, Any], name: str) -> Path:
     """Absolute path for an entry of the `paths` section."""
     try:
-        return REPO_ROOT / config["paths"][name]
+        return PIPELINE_ROOT / config["paths"][name]
     except KeyError as exc:
         raise ConfigError(f"Config section 'paths' has no entry '{name}'") from exc

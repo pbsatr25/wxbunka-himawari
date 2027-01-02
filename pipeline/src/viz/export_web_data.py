@@ -26,7 +26,7 @@ from shapely import MultiLineString, coverage_simplify, get_parts
 
 from src.gis.aoi_setup import OTHER_LAND, load_weights, region_mean
 from src.gis.zonal_stats import zonal_stats
-from src.utils.config import DEFAULT_CONFIG, REPO_ROOT, ConfigError, load_config, resolve_path
+from src.utils.config import DEFAULT_CONFIG, PIPELINE_ROOT, ConfigError, load_config, resolve_path
 from src.utils.convection import cold_cloud, deep_convection
 from src.utils.logger import setup_logging
 
@@ -343,7 +343,7 @@ def run(config: dict[str, Any], target: Path) -> None:
 
 
 def main(
-    target: Path = typer.Option(REPO_ROOT / "web" / "public" / "data", help="Folder to write to."),
+    target: Path = typer.Option(PIPELINE_ROOT.parent / "web" / "public" / "data", help="Folder to write to."),
     config_path: Path = typer.Option(DEFAULT_CONFIG, "--config", help="Pipeline configuration file."),
 ) -> None:
     """Write the data files of the site."""

@@ -2,6 +2,18 @@
 
 Phase 1 data pipeline for the 2nd Satellite Observation Data Utilization Contest (WNI WxBUNKA Foundation). It collects Himawari-8/9 infrared imagery, CHIRPS rainfall and ENSO/IOD indices for Java (104.5–115.5°E, 9.5–5.0°S), to compare the 2026/27 wet season with earlier ones.
 
+## Folders
+
+| Folder | Content |
+| :--- | :--- |
+| `pipeline/` | Python: downloads, analysis and the export for the site |
+| `pipeline/src/` | `climate`, `ingest`, `gis`, `validation`, `viz`, and shared `utils` |
+| `pipeline/config/` | Settings and the list of events |
+| `pipeline/scripts/`, `pipeline/tests/` | Quality checks on real scenes; offline tests |
+| `pipeline/data/` | Satellite and rainfall files, kept out of Git |
+| `web/` | The TaniJawa Watch site (Next.js); its data files are in `web/public/data/` |
+| `docs/` | Protocols and documentation |
+
 ## Setup (Windows)
 
 1. Install Miniforge:
@@ -10,7 +22,7 @@ Phase 1 data pipeline for the 2nd Satellite Observation Data Utilization Contest
    winget install --id CondaForge.Miniforge3 -e
    ```
 
-2. Open **Miniforge Prompt** from the Start menu, go to this folder, and create the environment (about 5 minutes):
+2. Open **Miniforge Prompt** from the Start menu, go to the `pipeline` folder, and create the environment (about 5 minutes):
 
    ```powershell
    conda env create -f environment.yml
@@ -26,7 +38,7 @@ Phase 1 data pipeline for the 2nd Satellite Observation Data Utilization Contest
 
    `verify_scene.py` processes one real scene from each satellite (72 MB) and saves three-panel figures to `data/processed/qc/`. Both should say `PASS`.
 
-Run every command below from the repository root, in Miniforge Prompt, with `wxbunka` active.
+Run every Python command below from the `pipeline` folder, in Miniforge Prompt, with `wxbunka` active. Paths that start with `data/`, `config/` or `scripts/` are inside `pipeline/`.
 
 ## Week 1 tasks
 
@@ -121,11 +133,13 @@ Writes a table (Parquet and CSV) and a GeoJSON for the WebGIS to `data/processed
 
 ### 6. TaniJawa Watch, the web app
 
-Make the data files, then start the site:
+Make the data files (from `pipeline`):
 
 ```powershell
 python -m src.viz.export_web_data
 ```
+
+Then start the site, from the repository root:
 
 ```powershell
 npm install --prefix web
@@ -211,7 +225,7 @@ Removing `S0710` from `himawari.segments` nearly halves segmented downloads. In 
 On 1 January 2027 JAXA's GSMaP FTP service was [suspended after unauthorized access](https://earth.jaxa.jp/service-status/en.html). G-Portal is the remaining JAXA route; it was under maintenance until about 4 January.
 
 1. Register at [G-Portal](https://gportal.jaxa.jp/gpr/).
-2. Copy `.env.example` to `.env` and fill in `GSMAP_USER` and `GSMAP_PASS`.
+2. In `pipeline`, copy `.env.example` to `.env` and fill in `GSMAP_USER` and `GSMAP_PASS`.
 3. Until automatic transfer is added, download the hourly HDF5 files from the website and read them:
 
    ```python

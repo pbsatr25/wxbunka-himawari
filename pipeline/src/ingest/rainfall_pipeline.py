@@ -29,7 +29,7 @@ import typer
 import xarray as xr
 from dotenv import load_dotenv
 
-from src.utils.config import DEFAULT_CONFIG, REPO_ROOT, ConfigError, load_config, resolve_path
+from src.utils.config import DEFAULT_CONFIG, PIPELINE_ROOT, ConfigError, load_config, resolve_path
 from src.utils.logger import setup_logging
 from src.utils.remote import RangeFile, RemoteFileNotFound
 from src.utils.retry import DownloadError
@@ -209,7 +209,7 @@ class GSMaPAdapter:
     host: str = ""
 
     @classmethod
-    def from_env(cls, config: dict[str, Any], env_file: Path = REPO_ROOT / ".env") -> GSMaPAdapter:
+    def from_env(cls, config: dict[str, Any], env_file: Path = PIPELINE_ROOT / ".env") -> GSMaPAdapter:
         load_dotenv(env_file)
         return cls(config, os.getenv("GSMAP_USER", ""), os.getenv("GSMAP_PASS", ""), os.getenv("GSMAP_HOST", ""))
 

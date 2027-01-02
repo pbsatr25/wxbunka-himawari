@@ -37,7 +37,7 @@ import typer
 import xarray as xr
 from pyresample.geometry import AreaDefinition
 
-from src.utils.config import DEFAULT_CONFIG, REPO_ROOT, ConfigError, load_config, resolve_path
+from src.utils.config import DEFAULT_CONFIG, PIPELINE_ROOT, ConfigError, load_config, resolve_path
 from src.utils.logger import setup_logging
 from src.utils.retry import make_retrying
 
@@ -325,7 +325,7 @@ def write_cog(data: xr.Dataset, path: Path, options: dict[str, Any]) -> None:
 
 def relative(path: Path) -> str:
     """Repository-relative path, so the catalog works on every team member's PC."""
-    return path.relative_to(REPO_ROOT).as_posix() if path.is_relative_to(REPO_ROOT) else str(path)
+    return path.relative_to(PIPELINE_ROOT).as_posix() if path.is_relative_to(PIPELINE_ROOT) else str(path)
 
 
 def load_catalog(path: Path) -> pd.DataFrame:

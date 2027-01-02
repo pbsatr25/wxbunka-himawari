@@ -1,5 +1,5 @@
 # Single source of truth for the Phase 1 pipeline.
-# All times are UTC. All paths are relative to the repository root.
+# All times are UTC. All paths are relative to the pipeline folder.
 # "Checked" notes refer to the live servers on 2027-01-01.
 
 project:
