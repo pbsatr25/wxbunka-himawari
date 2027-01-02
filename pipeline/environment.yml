@@ -26,6 +26,8 @@ dependencies:
   # File formats
   - netcdf4=1.7
   - h5netcdf=1.9          # remote, partial reads of CHIRPS NetCDF
+  - zarr=3.5             # CHIRPS copy on AWS
+  - icechunk=2.6
   - pyarrow=26.0          # Parquet scene catalog
 
   # GIS

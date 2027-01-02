@@ -2,12 +2,14 @@
 
     python -m src.ingest.rainfall_pipeline --season 2015 --season 2026
     python -m src.ingest.rainfall_pipeline --start 2026-10 --end 2026-12
+    python -m src.ingest.rainfall_pipeline --season 2026 --source aws
 
 CHIRPS v3 daily rainfall is read directly from the yearly files on the server, so
 only the part around Java is transferred. One NetCDF file is written per month to
 data/processed/rainfall/chirps/. Final data are used where published and
 preliminary data elsewhere; the `preliminary` variable marks those days. Months
-that are incomplete or still preliminary are refreshed on the next run.
+that are incomplete or still preliminary are refreshed on the next run. With
+`--source aws` the same data come from a copy on AWS, which GitHub can reach.
 
 GSMaPAdapter reads JAXA's hourly GSMaP files for the extreme-rain cases.
 """
@@ -18,6 +20,7 @@ import logging
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +41,14 @@ log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------- CHIRPS
+SECONDS_PER_DAY = 86400
+
+
+class Source(str, Enum):
+    chc = "chc"
+    aws = "aws"
+
+
 def season_months(start_year: int) -> list[pd.Period]:
     """October to March of one wet season."""
     return list(pd.period_range(f"{start_year}-10", periods=6, freq="M"))
@@ -81,6 +92,11 @@ def read_remote(url: str, first: pd.Timestamp, last: pd.Timestamp, config: dict[
             return None
         rain = crop_to_aoi(rain, config["aoi"]).load()
         log.info("%s: %d days, %.1f MB transferred", url.rsplit("/", 1)[-1], rain.sizes["time"], remote.bytes_read / 1e6)
+    return tidy(rain, config)
+
+
+def tidy(rain: xr.DataArray, config: dict[str, Any]) -> xr.DataArray:
+    """North to south, exact cell centres, and only the days that hold data."""
     rain = rain.sortby("lat", ascending=False)
     resolution = config["rainfall"]["chirps"]["resolution_deg"]
     rain = rain.assign_coords(lat=snap(rain["lat"].values, resolution), lon=snap(rain["lon"].values, resolution))
@@ -88,12 +104,34 @@ def read_remote(url: str, first: pd.Timestamp, last: pd.Timestamp, config: dict[
     return rain.isel(time=rain.notnull().any(["lat", "lon"]).values)
 
 
-def read_days(year: int, first: pd.Timestamp, last: pd.Timestamp, config: dict[str, Any]) -> xr.Dataset | None:
+def read_mirror(prefix: str, first: pd.Timestamp, last: pd.Timestamp, config: dict[str, Any]) -> xr.DataArray | None:
+    """Daily rainfall over the AOI from the copy on AWS, or None if unpublished."""
+    import icechunk  # needed only here
+
+    mirror = config["rainfall"]["chirps"]["mirror"]
+    storage = icechunk.s3_storage(bucket=mirror["bucket"], prefix=prefix, region=mirror["region"], anonymous=True)
+    try:
+        store = icechunk.Repository.open(storage).readonly_session("main").store
+        rate = xr.open_zarr(store, chunks=None, consolidated=False)["precipitation_surface"]
+        rate = rate.rename(latitude="lat", longitude="lon").sel(time=slice(first, last))
+        if rate.sizes["time"] == 0:
+            return None
+        rain = tidy(crop_to_aoi(rate, config["aoi"]).load() * SECONDS_PER_DAY, config)  # mm/s to mm per day
+    except icechunk.IcechunkError as exc:
+        raise DownloadError(f"Could not read s3://{mirror['bucket']}/{prefix}: {exc}") from exc
+    log.info("%s: %d days", prefix.split("/")[0], rain.sizes["time"])
+    return rain
+
+
+def read_days(year: int, first: pd.Timestamp, last: pd.Timestamp, config: dict[str, Any], source: Source = Source.chc) -> xr.Dataset | None:
     """Final data where published, completed with preliminary data."""
     chirps = config["rainfall"]["chirps"]
     parts = []
-    for flag, key in ((0, "final_url"), (1, "prelim_url")):
-        rain = read_remote(chirps[key].format(year=year), first, last, config)
+    for flag, kind in ((0, "final"), (1, "prelim")):
+        if source is Source.aws:
+            rain = read_mirror(chirps["mirror"][f"{kind}_prefix"], first, last, config)
+        else:
+            rain = read_remote(chirps[f"{kind}_url"].format(year=year), first, last, config)
         if rain is not None and rain.sizes["time"]:
             parts.append(rain.to_dataset(name="precip").assign(preliminary=("time", np.full(rain.sizes["time"], flag, "int8"))))
             first = pd.Timestamp(rain["time"].values[-1]) + pd.Timedelta(days=1)
@@ -115,7 +153,7 @@ def is_final(month: pd.Period, config: dict[str, Any]) -> bool:
         return data.sizes["time"] == month.days_in_month and not data["preliminary"].any()
 
 
-def write_month(data: xr.Dataset, month: pd.Period, config: dict[str, Any]) -> Path:
+def write_month(data: xr.Dataset, month: pd.Period, config: dict[str, Any], source: Source = Source.chc) -> Path:
     chirps, options = config["rainfall"]["chirps"], config["output"]["netcdf"]
     data = data[["precip", "preliminary"]].rio.write_crs(config["grid"]["crs"], grid_mapping_name="crs")
     data["precip"].attrs = {"long_name": "daily rainfall", "standard_name": "lwe_thickness_of_precipitation_amount", "units": "mm", "cell_methods": "time: sum"}
@@ -127,7 +165,8 @@ def write_month(data: xr.Dataset, month: pd.Period, config: dict[str, Any]) -> P
         "Conventions": "CF-1.8",
         "title": "CHIRPS daily rainfall over Java",
         "source": f"CHIRPS v{chirps['version']} ({chirps['variant']}), Climate Hazards Center, UC Santa Barbara",
-        "comment": "Daily values are 5-day totals split by IMERG. Open-sea cells are missing.",
+        "comment": "Daily values are 5-day totals split by IMERG"
+                   + (" (by ERA5 where final); read from the copy by dynamical.org on AWS" if source is Source.aws else "") + ". Open-sea cells are missing.",
         "history": f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ} created by rainfall_pipeline.py",
     }
     for name in ("precip", "preliminary", "time", "lat", "lon"):
@@ -148,7 +187,7 @@ def write_month(data: xr.Dataset, month: pd.Period, config: dict[str, Any]) -> P
     return path
 
 
-def run_chirps(months: list[pd.Period], config: dict[str, Any], overwrite: bool = False) -> pd.DataFrame:
+def run_chirps(months: list[pd.Period], config: dict[str, Any], overwrite: bool = False, source: Source = Source.chc) -> pd.DataFrame:
     """Fetch the months not yet stored as final. Returns one summary row per month."""
     current = pd.Timestamp.now(tz="UTC").tz_localize(None).to_period("M")
     wanted = [month for month in sorted(set(months)) if month <= current]
@@ -158,7 +197,7 @@ def run_chirps(months: list[pd.Period], config: dict[str, Any], overwrite: bool 
 
     limit = config["rainfall"]["chirps"]["max_valid_mm_per_day"]
     for run in consecutive_runs(todo):
-        data = read_days(run[0].year, run[0].start_time, run[-1].end_time.normalize(), config)
+        data = read_days(run[0].year, run[0].start_time, run[-1].end_time.normalize(), config, source)
         for month in run:
             days = None if data is None else data.sel(time=data["time"].dt.month == month.month)
             if days is None or days.sizes["time"] == 0:
@@ -166,7 +205,7 @@ def run_chirps(months: list[pd.Period], config: dict[str, Any], overwrite: bool 
                 continue
             if float(days["precip"].max()) > limit:
                 log.warning("%s: daily rainfall above %s mm; inspect this month", month, limit)
-            write_month(days, month, config)
+            write_month(days, month, config, source)
     return summarise(wanted, config)
 
 
@@ -260,6 +299,7 @@ def main(
     start: str = typer.Option("", help="First month, YYYY-MM. Use with --end."),
     end: str = typer.Option("", help="Last month, YYYY-MM, inclusive."),
     overwrite: bool = typer.Option(False, "--overwrite", help="Fetch months again even if already final."),
+    source: Source = typer.Option(Source.chc, help="chc: the CHIRPS server. aws: the copy on AWS, for GitHub Actions."),
     config_path: Path = typer.Option(DEFAULT_CONFIG, "--config", help="Pipeline configuration file."),
 ) -> None:
     """Fetch CHIRPS daily rainfall over Java."""
@@ -277,7 +317,7 @@ def main(
         log.error("%s", exc)
         raise typer.Exit(code=2) from exc
     try:
-        summary = run_chirps(months, config, overwrite)
+        summary = run_chirps(months, config, overwrite, source)
     except (DownloadError, OSError) as exc:
         log.error("%s", exc)
         raise typer.Exit(code=1) from exc

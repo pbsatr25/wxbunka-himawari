@@ -174,7 +174,7 @@ Planting status, from rain per dekad since 1 October:
 | :--- | :--- | :--- |
 | Newest picture on `/replay` | Checked every 5 minutes, in the browser | NASA GIBS, needs no workflow |
 | Cloud layer and extreme cloud counts | Every 6 hours | Himawari archive of NOAA |
-| Rain and planting status | Checked once a day; changes when CHIRPS completes a dekad | CHIRPS v3 |
+| Rain and planting status | Checked every 6 hours; changes when CHIRPS completes a dekad | CHIRPS v3, from the [copy on AWS](https://registry.opendata.aws/dynamical-ucsb-chc-chirps/) by dynamical.org (`--source aws`), because the CHIRPS server does not answer GitHub |
 
 - Start it by hand: GitHub, **Actions**, **Update site data**, **Run workflow**. The first run fetches 30 days of scenes (about 1.8 GB, on GitHub's side).
 - Run `git pull` before you push, because the workflow commits to `main`.

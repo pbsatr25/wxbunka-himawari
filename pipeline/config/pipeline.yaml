@@ -139,6 +139,15 @@ rainfall:
     # chunk of about 30 days, so a month costs roughly 5-10 MB.
     final_url: "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/final/sat/netcdf/byYear/chirps-v3.0.sat.{year}.days_p05.nc"
     prelim_url: "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/prelim/sat/netcdf/byYear/chirps-v3.0_prelim.sat.{year}.days_p05.nc"
+    # Copy of v3 on AWS by dynamical.org, for `--source aws`. The server above
+    # does not answer GitHub's machines. Checked 2027-01-02: 10-day totals agree
+    # within 0.4 mm. Its final data split the 5-day totals into days with ERA5
+    # instead of IMERG, so single days differ; use `chc` for daily values.
+    mirror:
+      bucket: dynamical-ucsb-chc-chirps
+      region: us-west-2
+      final_prefix: ucsb-chc-chirps-analysis-final/v0.1.0.icechunk
+      prelim_prefix: ucsb-chc-chirps-analysis-preliminary/v0.1.0.icechunk
     resolution_deg: 0.05
     max_valid_mm_per_day: 1000
     min_seconds_between_requests: 2    # the server answers bursts with HTTP 429

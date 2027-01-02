@@ -1,13 +1,12 @@
 # Refreshes web/public/data and commits it; Vercel then rebuilds the site.
-#   Clouds: every 6 hours, from NOAA's Himawari archive.
-#   Rain:   once a day, from CHIRPS. Planting statuses change when a dekad is complete.
+# Every 6 hours: clouds from NOAA's Himawari archive, and rain from CHIRPS.
+# Planting statuses change only when a dekad is complete.
 # The newest picture on the replay page does not need this: browsers load it from NASA.
 name: Update site data
 
 on:
   schedule: # UTC; GitHub may start a run some minutes late
-    - cron: "40 0,6,12 * * *"
-    - cron: "40 18 * * *" # the daily run that also checks the rain
+    - cron: "40 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -34,7 +33,6 @@ jobs:
 
       # If the cache is lost, the next run downloads everything again.
       - uses: actions/cache/restore@v6
-        id: cache
         with:
           path: |
             pipeline/data/processed/himawari_nc
@@ -45,6 +43,7 @@ jobs:
 
       # One scene that fails must not hold back the rest; the next run tries it again.
       - name: Fetch new Himawari scenes
+        id: clouds
         continue-on-error: true
         run: |
           python -m src.ingest.himawari_pipeline --mode macro \
@@ -52,13 +51,14 @@ jobs:
           find data/processed/himawari_nc -name '*.nc' -mtime +32 -delete
 
       # The seasons are `season` and `compare_seasons` in config/pipeline.yaml.
+      # Read from AWS, because the CHIRPS server does not answer GitHub's machines.
       - name: Fetch new CHIRPS rain
-        if: github.event.schedule != '40 0,6,12 * * *' || steps.cache.outputs.cache-matched-key == ''
-        run: python -m src.ingest.rainfall_pipeline --season 2026 --season 2024 --season 2023 --season 2015
+        id: rain
+        continue-on-error: true
+        run: python -m src.ingest.rainfall_pipeline --season 2026 --season 2024 --season 2023 --season 2015 --source aws
 
       # The repository holds the last indices, used when NOAA does not answer.
       - name: Refresh the climate indices
-        if: github.event.schedule != '40 0,6,12 * * *'
         continue-on-error: true
         run: python -m src.climate.enso_validator
 
@@ -84,3 +84,10 @@ jobs:
           git commit -m "Update site data"
           git pull --rebase -X theirs
           git push
+
+      # The site is updated with what did arrive; the red mark and e-mail say that something is missing.
+      - name: Report a failed download
+        if: steps.clouds.outcome == 'failure' || steps.rain.outcome == 'failure'
+        run: |
+          echo "::error::Clouds: ${{ steps.clouds.outcome }}, rain: ${{ steps.rain.outcome }}. See those steps above."
+          exit 1

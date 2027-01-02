@@ -168,6 +168,23 @@ class ChirpsTests(unittest.TestCase):
         self.publish("final_url", 2020, "2020-01-01", "2020-01-31", 4.0, blank_after="2020-01-20")
         self.assertEqual(self.run_months("2020-01")["days"].tolist(), ["20/31"])
 
+    def test_aws_copy_is_converted_to_mm_per_day(self):
+        lat, lon = np.arange(-3.025, -12, -0.05), np.arange(102.025, 118, 0.05)
+
+        def store(first, last, mm):
+            time = pd.date_range(first, last)
+            rate = np.full((len(time), len(lat), len(lon)), mm / 86400, "float32")
+            return xr.Dataset({"precipitation_surface": (("time", "latitude", "longitude"), rate)}, {"time": time, "latitude": lat, "longitude": lon})
+
+        stores = [store("2020-01-01", "2020-01-20", 4.0), store("2020-01-01", "2020-01-25", 9.0)]
+        with mock.patch("icechunk.s3_storage"), mock.patch("icechunk.Repository.open"), mock.patch.object(xr, "open_zarr", side_effect=stores):
+            summary = self.run_months("2020-01", source=rp.Source.aws)
+        self.assertEqual((summary["days"].tolist(), summary["preliminary"].tolist(), self.opened), (["25/31"], [5], []))
+        rain = self.load("2020-01")["precip"]
+        self.assertEqual(dict(rain.sizes), {"time": 25, "lat": 90, "lon": 220})
+        self.assertAlmostEqual(float(rain.sel(time="2020-01-20").max()), 4.0, places=4)
+        self.assertAlmostEqual(float(rain.sel(time="2020-01-21").min()), 9.0, places=4)
+
     def test_unpublished_and_future_months(self):
         summary = self.run_months("2020-01", "2999-01")
         self.assertEqual(summary["days"].tolist(), ["0/31"])
